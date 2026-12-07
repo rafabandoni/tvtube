@@ -6,6 +6,7 @@ export const CHANNELS: ChannelConfig[] = [
     name: "Manual do Mundo",
     number: 1,
     youtubeHandle: "@manualdomundo",
+    language: "pt",
     halfLifeDays: 365,
     minWeight: 0.06,
     minDuration: 60,

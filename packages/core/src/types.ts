@@ -31,6 +31,8 @@ export interface ChannelConfig {
   number: number;
   /** YouTube handle, e.g. "@manualdomundo". */
   youtubeHandle: string;
+  /** Spoken language of the videos (BCP-47), used as the caption source. */
+  language: string;
   /**
    * Recency bias: a video this many days older than another has half its
    * chance of being picked.
