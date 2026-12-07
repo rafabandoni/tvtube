@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "web-pages-preview",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "preview", "-w", "@tvtube/web", "--", "--base", "/tvtube/", "--port", "4173", "--strictPort"],
+      "port": 4173
     }
   ]
 }

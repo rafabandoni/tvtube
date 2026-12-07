@@ -56,6 +56,18 @@ O script ignora vídeos sem permissão de embed, privados, lives e bloqueados
 no Brasil. Custa ~2 unidades de cota a cada 50 vídeos (cota diária grátis:
 10.000).
 
+## CI e deploy (GitHub Actions)
+
+- **CI** (`.github/workflows/ci.yml`): todo PR para `main` ou `develop` roda
+  typecheck, testes e build. Use como check obrigatório nas regras de branch.
+- **Deploy** (`.github/workflows/deploy.yml`): todo push em `main` (merge de
+  `release/*` ou `hotfix/*`) roda o CI e publica no GitHub Pages, em
+  `https://rafabandoni.github.io/tvtube/`. Também pode ser disparado à mão na
+  aba Actions.
+
+Para testar localmente como no Pages: `npm run build` com
+`BASE_PATH=/tvtube/` e `npm run preview -- --base /tvtube/`.
+
 ## Atalhos
 
 `M` som · `G` programação · `F` tela cheia · `↑/↓` ou `Channel+/−` troca de
@@ -67,8 +79,7 @@ O projeto segue Git Flow (`main` ← `release/*` ← `develop` ← `feature/*`, 
 
 ## Próximos passos
 
-- Rodar `npm run catalog` periodicamente (ex.: GitHub Action diária) e
-  publicar o site estático (Vercel, Netlify, Cloudflare Pages).
+- Rodar `npm run catalog` periodicamente (ex.: GitHub Action diária).
 - Novos canais: adicionar em `packages/core/src/channels.ts`.
 - Apps: Expo/React Native (celular e Android TV/Fire TV) usando
   `@tvtube/core` e `react-native-youtube-iframe`; Tizen/webOS podem

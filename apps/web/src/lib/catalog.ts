@@ -13,7 +13,7 @@ export interface LoadedCatalog {
  */
 export async function loadCatalog(channelId: string): Promise<LoadedCatalog> {
   const sent = Date.now();
-  const res = await fetch(`/catalog/${channelId}.json`, { cache: "no-cache" });
+  const res = await fetch(`${import.meta.env.BASE_URL}catalog/${channelId}.json`, { cache: "no-cache" });
   if (!res.ok) throw new Error(`catálogo indisponível (HTTP ${res.status})`);
   const received = Date.now();
   const catalog = (await res.json()) as Catalog;
