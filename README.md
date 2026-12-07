@@ -91,6 +91,7 @@ mesmo formato. Funcionam com controle remoto de smart TV.
 ## Contribuindo
 
 O projeto segue Git Flow (`main` ← `release/*` ← `develop` ← `feature/*`, e `hotfix/*` a partir de `main`). Detalhes em [CONTRIBUTING.md](CONTRIBUTING.md).
+Instruções para sessões do Claude Code ficam em [CLAUDE.md](CLAUDE.md).
 
 ## Próximos passos
 
