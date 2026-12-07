@@ -20,6 +20,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .player, .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 /* The overlay sits on top of the iframe, so viewers can't pause or click through. */
 .overlay { position: absolute; inset: 0; z-index: 3; }
+/* During a YouTube ad, clicks must reach the player (skip button, advertiser
+   link); only our own buttons stay clickable. */
+.tv.is-ad .overlay { pointer-events: none; }
+.tv.is-ad .overlay .bug, .tv.is-ad .overlay .unmute, .tv.is-ad .overlay .panel.is-open { pointer-events: auto; }
+.tv.is-ad { cursor: auto; }
 
 /* ---------- static ---------- */
 .static {

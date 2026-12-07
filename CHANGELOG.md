@@ -3,6 +3,11 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.5.1] — 2026-12-07
+
+### Corrigido
+- **Anúncios do YouTube** agora aparecem na tela (antes ficava estática por cima) e o botão **Pular anúncio** pode ser clicado. Depois do anúncio, o vídeo volta a acompanhar a grade.
+
 ## [0.5.0] — 2026-12-07
 
 ### Adicionado

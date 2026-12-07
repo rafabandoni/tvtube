@@ -119,7 +119,10 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [poke, toggleMute, toggleCaptions, fullscreen, zap, tune, unmute, muted, panel]);
 
-  const infoVisible = Date.now() < infoUntil || panel !== null;
+  // A YouTube ad is on screen: it must stay visible and its "skip" button
+  // clickable, so no static and no info bar over it.
+  const onAd = !!schedule && signal === "ad";
+  const infoVisible = !onAd && (Date.now() < infoUntil || panel !== null);
   const staticLabel = error
     ? "Sem sinal"
     : !schedule
@@ -130,7 +133,7 @@ export function App() {
 
   return (
     <div
-      className={`tv ${infoVisible ? "" : "is-idle"}`}
+      className={`tv ${infoVisible ? "" : "is-idle"} ${onAd ? "is-ad" : ""}`}
       onMouseMove={poke}
       onTouchStart={(e) => {
         poke();
@@ -164,7 +167,7 @@ export function App() {
         onSignal={setSignal}
         onTranslationLanguages={onTranslationLanguages}
       />
-      <Static visible={!onBreak && (signal !== "on" || !schedule)} label={staticLabel} />
+      <Static visible={!onBreak && !onAd &&(signal !== "on" || !schedule)} label={staticLabel} />
       <Interlude visible={onBreak} channel={channel} now={now} until={onBreak ? np.item.end : undefined} />
       <Overlay
         channel={channel}
