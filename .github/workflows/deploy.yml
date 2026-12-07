@@ -1,10 +1,21 @@
 name: Deploy
 
-# Publishes the site to GitHub Pages whenever main changes (a merged release
-# or hotfix). Can also be started by hand from the Actions tab.
+# Publishes the site to GitHub Pages:
+# - whenever main changes (a merged release or hotfix);
+# - every evening at ~21h (Brasília), after refreshing the catalogs and
+#   freezing tomorrow's program (grade) for every channel;
+# - by hand from the Actions tab ("Run workflow"), which also refreshes.
+#
+# Catalogs and grades live in the `dados` branch (data only, no code), so the
+# bot never commits to main/develop and a day's program, once published, is
+# never rewritten.
 on:
   push:
     branches: [main]
+  schedule:
+    # 00:03 UTC = 21:03 in Brasília. GitHub may start scheduled runs a few
+    # minutes late; the minute is off the hour, when queues are shorter.
+    - cron: "3 0 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -19,9 +30,13 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   build:
-    name: Build para o GitHub Pages
+    name: Catálogos, grade e build
     needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # push to the dados branch
+    env:
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,6 +46,46 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Dados publicados (branch dados)
+        run: |
+          if git fetch --depth=1 origin dados:dados; then
+            git worktree add dados dados
+            # Published data replaces the seed catalogs from the code branch.
+            if [ -d dados/catalog ]; then cp -r dados/catalog/. apps/web/public/catalog/; fi
+            if [ -d dados/grade ]; then mkdir -p apps/web/public/grade && cp -r dados/grade/. apps/web/public/grade/; fi
+          else
+            echo "Branch dados ainda não existe: será criada agora."
+            git worktree add --detach dados
+            git -C dados checkout --orphan dados
+            git -C dados rm -rfq .
+          fi
+
+      - name: Atualizar catálogos (YouTube Data API)
+        if: github.event_name != 'push' && env.YOUTUBE_API_KEY != ''
+        # A failure here (quota, network) keeps yesterday's catalog: the
+        # grade is still built and the site still deploys.
+        continue-on-error: true
+        run: npm run catalog
+
+      - name: Grade de hoje e amanhã
+        run: npm run grade
+
+      - name: Guardar dados na branch dados
+        run: |
+          rm -rf dados/catalog dados/grade
+          cp -r apps/web/public/catalog dados/catalog
+          cp -r apps/web/public/grade dados/grade
+          cd dados
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nada novo."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "chore: catálogos e grade ($(TZ=America/Sao_Paulo date +%F))"
+          git push origin dados
 
       - name: Build
         run: npm run build

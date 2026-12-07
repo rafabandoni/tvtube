@@ -1,5 +1,5 @@
 import { hashString, mulberry32 } from "./random.ts";
-import type { ChannelConfig, NowPlaying, ScheduleItem, Video } from "./types.ts";
+import type { ChannelConfig, DayGrade, NowPlaying, ScheduleItem, Video } from "./types.ts";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /**
@@ -14,6 +14,16 @@ export function dayIndexAt(t: number): number {
 
 export function dayStart(dayIndex: number): number {
   return dayIndex * DAY_MS + DAY_START_UTC_OFFSET_MS;
+}
+
+/** The broadcast day's date in Brasília, as YYYY-MM-DD. */
+export function dayKey(dayIndex: number): string {
+  return new Date(dayIndex * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Title to show for a slot ("Intervalo" for a station break). */
+export function slotTitle(item: ScheduleItem): string {
+  return item.video?.title ?? "Intervalo";
 }
 
 /** Relative chance of a video being picked on a day starting at `at`. */
@@ -52,8 +62,14 @@ export function eligibleVideos(channel: ChannelConfig, videos: Video[], day: num
 }
 
 /**
- * Builds the full program for one broadcast day. The same inputs always give
- * the same schedule, on any device, with no server involved.
+ * Builds the full program for one broadcast day, from 00:00 to 24:00 in
+ * Brasília. The same inputs always give the same schedule, on any device, with
+ * no server involved.
+ *
+ * No video is cut at midnight. Near the end of the day the next video that
+ * still fits is picked; if none of the day's remaining videos fits, a short one
+ * already shown today is repeated; and the last seconds that nothing fits into
+ * become a station break (video: null).
  */
 export function buildDaySchedule(channel: ChannelConfig, videos: Video[], day: number): ScheduleItem[] {
   const pool = eligibleVideos(channel, videos, day);
@@ -66,43 +82,76 @@ export function buildDaySchedule(channel: ChannelConfig, videos: Video[], day: n
   let round = 0;
   let queue = weightedOrder(channel, pool, day, round);
   while (t < finish) {
+    const lastId = items[items.length - 1]?.video?.id;
     if (queue.length === 0) {
       // Small catalog: start another pass (videos may repeat in the day).
       queue = weightedOrder(channel, pool, day, ++round);
-      const last = items[items.length - 1];
-      if (last && queue[0]?.id === last.video.id && queue.length > 1) queue.push(queue.shift()!);
+      if (queue[0]?.id === lastId && queue.length > 1) queue.push(queue.shift()!);
     }
     const remaining = (finish - t) / 1000;
-    // Near the end of the day, prefer the next video that still fits, so a
-    // program is not cut at midnight. If none fits, the next one is cut.
-    let idx = 0;
-    if (queue[0]!.duration > remaining) {
-      const fit = queue.findIndex((v) => v.duration <= remaining);
-      if (fit !== -1) idx = fit;
+    const fits = (v: Video) => v.duration <= remaining;
+    let video: Video | undefined;
+    const idx = queue.findIndex(fits);
+    if (idx !== -1) [video] = queue.splice(idx, 1);
+    else video = weightedOrder(channel, pool, day, ++round).find((v) => fits(v) && v.id !== lastId);
+
+    if (!video) {
+      items.push({ video: null, start: t, end: finish });
+      break;
     }
-    const [video] = queue.splice(idx, 1);
-    const end = Math.min(t + video!.duration * 1000, finish);
-    items.push({ video: video!, start: t, end });
+    const end = t + video.duration * 1000;
+    items.push({ video, start: t, end });
     t = end;
   }
   return items;
 }
 
 /**
- * A channel's schedule over a catalog, with per-day caching. Platform
- * independent: web, React Native and TV apps can all use it.
+ * A channel's schedule. Days come from frozen grades (DayGrade, generated the
+ * evening before) when available, otherwise they are computed from the
+ * catalog. Platform independent: web, React Native and TV apps can all use it.
  */
 export class ChannelSchedule {
   private readonly cache = new Map<number, ScheduleItem[]>();
+  private readonly grades = new Map<number, ScheduleItem[]>();
   private readonly channel: ChannelConfig;
-  private readonly videos: Video[];
+  private videos: Video[] | null;
 
-  constructor(channel: ChannelConfig, videos: Video[]) {
+  /** `videos` may be null when only frozen grades are used. */
+  constructor(channel: ChannelConfig, videos: Video[] | null = null) {
     this.channel = channel;
     this.videos = videos;
   }
 
+  /** Adds a frozen day; it wins over the schedule computed from the catalog. */
+  addGrade(grade: DayGrade): void {
+    this.grades.set(grade.day, grade.items);
+    if (this.grades.size > 4) this.grades.delete(Math.min(...this.grades.keys()));
+  }
+
+  /** Sets the catalog used for days that have no frozen grade. */
+  setCatalog(videos: Video[]): void {
+    this.videos = videos;
+    this.cache.clear();
+  }
+
+  hasCatalog(): boolean {
+    return this.videos !== null;
+  }
+
+  hasGrade(day: number): boolean {
+    return this.grades.has(day);
+  }
+
+  /** Whether a day can be shown (frozen grade or catalog available). */
+  hasDay(day: number): boolean {
+    return this.grades.has(day) || this.videos !== null;
+  }
+
   day(day: number): ScheduleItem[] {
+    const frozen = this.grades.get(day);
+    if (frozen) return frozen;
+    if (!this.videos) return [];
     let items = this.cache.get(day);
     if (!items) {
       items = buildDaySchedule(this.channel, this.videos, day);
@@ -145,4 +194,15 @@ export class ChannelSchedule {
     if (!item) return undefined;
     return { item, offset: (t - item.start) / 1000, upNext: this.upNext(t, upNextCount) };
   }
+}
+
+/** Freezes one day of a channel's schedule into a grade file. */
+export function buildDayGrade(channel: ChannelConfig, videos: Video[], day: number, now = Date.now()): DayGrade {
+  return {
+    channelId: channel.id,
+    date: dayKey(day),
+    day,
+    generatedAt: new Date(now).toISOString(),
+    items: buildDaySchedule(channel, videos, day),
+  };
 }

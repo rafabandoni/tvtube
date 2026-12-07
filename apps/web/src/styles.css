@@ -35,6 +35,29 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-size: clamp(14px, 2.2vw, 22px);
 }
 
+/* ---------- station break ---------- */
+.interlude {
+  position: absolute; inset: 0; z-index: 2;
+  opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+  display: grid; place-items: center; background: #000;
+}
+.interlude.is-visible { opacity: 1; }
+.interlude-bars {
+  position: absolute; inset: 0; filter: brightness(0.6);
+  background: linear-gradient(90deg,
+    #c0c0c0 0 14.28%, #c0c000 0 28.57%, #00c0c0 0 42.85%, #00c000 0 57.14%,
+    #c000c0 0 71.42%, #c00000 0 85.71%, #0000c0 0);
+}
+.interlude-card {
+  position: relative; text-align: center; padding: 1em 1.6em; border-radius: 10px;
+  /* Above the centered "tap to unmute" button. */
+  margin-bottom: clamp(140px, 32vh, 300px);
+  background: rgba(0, 0, 0, 0.8); font-size: clamp(14px, 2vw, 20px);
+}
+.interlude-channel { opacity: 0.75; font-size: 0.85em; letter-spacing: 0.06em; }
+.interlude-title { font-size: 2em; font-weight: 700; margin: 0.1em 0; }
+.interlude-meta { opacity: 0.85; font-variant-numeric: tabular-nums; }
+
 /* ---------- channel bug ---------- */
 .bug {
   position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right));

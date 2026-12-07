@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CHANNELS, ChannelSchedule, getChannelByNumber, type ChannelConfig } from "@tvtube/core";
-import { loadCatalog } from "./lib/catalog";
+import { CHANNELS, getChannelByNumber, type ChannelConfig } from "@tvtube/core";
+import { useSchedules } from "./lib/schedules";
 import { TvPlayer, type Signal } from "./components/TvPlayer";
 import { Static } from "./components/Static";
+import { Interlude } from "./components/Interlude";
 import { Overlay, type Panel } from "./components/Overlay";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { ChannelsPanel } from "./components/ChannelsPanel";
@@ -21,12 +22,14 @@ function channelFromUrl(): ChannelConfig {
 
 export function App() {
   const [channel, setChannel] = useState(channelFromUrl);
-  const [schedules, setSchedules] = useState<ReadonlyMap<string, ChannelSchedule>>(new Map());
-  const [errors, setErrors] = useState<ReadonlySet<string>>(new Set());
-  const schedule = schedules.get(channel.id) ?? null;
-  const error = errors.has(channel.id);
   const clockOffset = useRef(0);
   const clock = useCallback(() => Date.now() + clockOffset.current, []);
+  const onClockOffset = useCallback((off: number) => (clockOffset.current = off), []);
+  // Grades and catalogs are small static files: load every channel up front
+  // so zapping and the channel list are instant.
+  const { schedules, errors } = useSchedules(clock, onClockOffset);
+  const schedule = schedules.get(channel.id) ?? null;
+  const error = errors.has(channel.id);
 
   const [now, setNow] = useState(clock);
   const [signal, setSignal] = useState<Signal>("tuning");
@@ -50,22 +53,6 @@ export function App() {
     [],
   );
 
-  // Catalogs are small static files: load every channel up front so zapping
-  // and the channel list are instant.
-  useEffect(() => {
-    for (const c of CHANNELS) {
-      loadCatalog(c.id)
-        .then(({ catalog, clockOffset: off }) => {
-          if (off) clockOffset.current = off;
-          setSchedules((m) => new Map(m).set(c.id, new ChannelSchedule(c, catalog.videos)));
-        })
-        .catch((e: Error) => {
-          console.warn(c.id, e.message);
-          setErrors((s) => new Set(s).add(c.id));
-        });
-    }
-  }, []);
-
   useEffect(() => {
     document.title = `${channel.number} · ${channel.name} — TVTube`;
   }, [channel]);
@@ -76,6 +63,8 @@ export function App() {
   }, [clock]);
 
   const np = schedule?.nowPlaying(now, 3);
+  // End-of-day station break: known from the schedule, no need to wait for the player.
+  const onBreak = !!np && !np.item.video;
   const guide = useMemo(() => schedule?.upNext(now, 20) ?? [], [schedule, np?.item.start]);
 
   // Show the info bar for a few seconds whenever a new program starts.
@@ -175,7 +164,8 @@ export function App() {
         onSignal={setSignal}
         onTranslationLanguages={onTranslationLanguages}
       />
-      <Static visible={signal !== "on" || !schedule} label={staticLabel} />
+      <Static visible={!onBreak && (signal !== "on" || !schedule)} label={staticLabel} />
+      <Interlude visible={onBreak} channel={channel} now={now} until={onBreak ? np.item.end : undefined} />
       <Overlay
         channel={channel}
         now={now}
