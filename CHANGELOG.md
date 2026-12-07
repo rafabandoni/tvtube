@@ -3,6 +3,19 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] — 2026-12-07
+
+### Adicionado
+- **Grade do dia seguinte publicada às 21h** (Brasília): todo dia o GitHub Actions atualiza os catálogos pela YouTube Data API, congela a grade de amanhã de cada canal (`grade/<canal>/<data>.json`) e publica o site. Grade publicada nunca muda.
+- Branch `dados`, escrita só pelo GitHub Actions, com catálogos e grades.
+- Comando `npm run grade`.
+- **Intervalo** com barras de cor e contagem regressiva nos últimos segundos do dia que nenhum vídeo preenche.
+- Catálogos completos dos três canais (Manual do Mundo 3.490, Mundo Sem Fim 1.040 e Jovem Nerd 3.330 vídeos).
+
+### Alterado
+- O dia vai de 00:00 a 23:59 sem cortar nenhum vídeo na meia-noite: entra o vídeo que ainda cabe, ou uma repetição curta, ou o intervalo.
+- O site carrega a grade do dia (e a de amanhã) em vez do catálogo inteiro; o catálogo só é usado se faltar grade.
+
 ## [0.3.0] — 2026-12-07
 
 ### Adicionado
