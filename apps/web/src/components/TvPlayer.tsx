@@ -12,7 +12,8 @@ import {
 export type Signal = "tuning" | "on" | "off";
 
 interface Props {
-  schedule: ChannelSchedule;
+  /** Null while a channel's catalog is loading: the player waits on static. */
+  schedule: ChannelSchedule | null;
   /** Current time in epoch ms, already corrected for clock error. */
   clock: () => number;
   muted: boolean;
@@ -31,13 +32,18 @@ const SEEK_COOLDOWN_MS = 10_000;
 /**
  * The "antenna": keeps a YouTube embed tuned to whatever the schedule says is
  * on air. Viewers can't pause or skip; if they fall behind, we seek back to
- * live, like real TV.
+ * live, like real TV. One player lives for the whole visit; zapping only
+ * swaps the schedule, which is much faster than recreating the embed.
  */
 export function TvPlayer({ schedule, clock, muted, captions, language, onSignal, onTranslationLanguages }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const failedRef = useRef<string | null>(null);
   const lastSeekRef = useRef(0);
+  const scheduleRef = useRef(schedule);
+  scheduleRef.current = schedule;
+  /** Runs one sync pass now; set once the player exists. */
+  const syncRef = useRef<() => void>(() => {});
   const mutedRef = useRef(muted);
   const onSignalRef = useRef(onSignal);
   onSignalRef.current = onSignal;
@@ -65,6 +71,11 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
 
     const sync = () => {
       const p = playerRef.current;
+      const schedule = scheduleRef.current;
+      if (!schedule) {
+        if (p && ready && p.getPlayerState() !== PlayerState.CUED) p.stopVideo();
+        return onSignalRef.current("tuning");
+      }
       const np = schedule.nowPlaying(clock(), 0);
       if (!np) return onSignalRef.current("off");
       const id = np.item.video.id;
@@ -90,6 +101,8 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
       }
     };
 
+    syncRef.current = sync;
+
     loadYouTubeApi().then((YT) => {
       if (cancelled || !hostRef.current) return;
       const el = document.createElement("div");
@@ -113,7 +126,9 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
         events: {
           onReady: (e) => {
             ready = true;
-            if (import.meta.env.DEV) Object.assign(window, { __tv: { player: e.target, schedule, clock } });
+            if (import.meta.env.DEV) Object.assign(window, {
+                __tv: { player: e.target, clock, get schedule() { return scheduleRef.current; } },
+              });
             if (!mutedRef.current) e.target.unMute();
             sync();
           },
@@ -141,7 +156,7 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
           },
           onError: (e) => {
             // 2: bad id, 5: html5 error, 100: removed/private, 101/150: embed blocked.
-            failedRef.current = schedule.nowPlaying(clock(), 0)?.item.video.id ?? null;
+            failedRef.current = scheduleRef.current?.nowPlaying(clock(), 0)?.item.video.id ?? null;
             console.warn("YouTube error", e.data, failedRef.current);
             onSignalRef.current("off");
           },
@@ -152,12 +167,19 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
 
     return () => {
       cancelled = true;
+      syncRef.current = () => {};
       window.clearInterval(timer);
       playerRef.current?.destroy();
       playerRef.current = null;
       if (hostRef.current) hostRef.current.innerHTML = "";
     };
-  }, [schedule, clock]);
+  }, [clock]);
+
+  // Zapping: retune right away instead of waiting for the next tick.
+  useEffect(() => {
+    failedRef.current = null;
+    syncRef.current();
+  }, [schedule]);
 
   useEffect(() => {
     mutedRef.current = muted;

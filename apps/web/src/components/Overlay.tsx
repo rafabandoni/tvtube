@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { ChannelConfig, NowPlaying } from "@tvtube/core";
 import { formatClock, formatDuration } from "../lib/format";
 
-export type Panel = "guide" | "settings" | null;
+export type Panel = "guide" | "settings" | "channels" | null;
 
 interface Props {
   channel: ChannelConfig;
@@ -13,6 +13,9 @@ interface Props {
   guide: NowPlaying["upNext"];
   /** Content of the settings panel. */
   settings: ReactNode;
+  /** Content of the channel list panel. */
+  channels: ReactNode;
+  onZap: (dir: 1 | -1) => void;
   muted: boolean;
   captionsOn: boolean;
   onUnmute: () => void;
@@ -29,13 +32,13 @@ export function Overlay(p: Props) {
 
   return (
     <div className="overlay">
-      <div className="bug">
+      <button className="bug" onClick={() => p.onPanel(p.panel === "channels" ? null : "channels")} title="Canais (L)">
         <span className="bug-number">{channel.number}</span>
         <span className="bug-name">{channel.name}</span>
         <span className="live">
           <i /> AO VIVO
         </span>
-      </div>
+      </button>
 
       {p.muted && (
         <button className="unmute" onClick={p.onUnmute}>
@@ -76,6 +79,17 @@ export function Overlay(p: Props) {
           </div>
         )}
         <div className="controls">
+          <div className="zap" role="group" aria-label="Trocar de canal">
+            <button onClick={() => p.onZap(1)} title="Próximo canal (↑)" aria-label="Próximo canal">
+              <ChevronIcon up />
+            </button>
+            <button onClick={() => p.onPanel(p.panel === "channels" ? null : "channels")} title="Canais (L)" className="zap-number">
+              {channel.number}
+            </button>
+            <button onClick={() => p.onZap(-1)} title="Canal anterior (↓)" aria-label="Canal anterior">
+              <ChevronIcon />
+            </button>
+          </div>
           <button onClick={p.onToggleMute} title="Som (M)">
             <SpeakerIcon muted={p.muted} />
           </button>
@@ -88,11 +102,21 @@ export function Overlay(p: Props) {
           <button onClick={() => p.onPanel(p.panel === "settings" ? null : "settings")} title="Configurações (S)">
             <GearIcon />
           </button>
-          <button onClick={p.onFullscreen} title="Tela cheia (F)">
+          <button className="fullscreen" onClick={p.onFullscreen} title="Tela cheia (F)">
             <FullscreenIcon />
           </button>
         </div>
       </div>
+
+      <aside className={`panel ${p.panel === "channels" ? "is-open" : ""}`} aria-hidden={p.panel !== "channels"}>
+        <header>
+          <h2>Canais</h2>
+          <button onClick={() => p.onPanel(null)} aria-label="Fechar">
+            ✕
+          </button>
+        </header>
+        {p.channels}
+      </aside>
 
       <aside className={`panel ${p.panel === "settings" ? "is-open" : ""}`} aria-hidden={p.panel !== "settings"}>
         <header>
@@ -139,6 +163,14 @@ function SpeakerIcon({ muted }: { muted: boolean }) {
       ) : (
         <path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
       )}
+    </svg>
+  );
+}
+
+function ChevronIcon({ up = false }: { up?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+      <path d={up ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

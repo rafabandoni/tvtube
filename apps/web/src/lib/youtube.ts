@@ -13,6 +13,7 @@ export interface YTPlayer {
   loadVideoById(opts: { videoId: string; startSeconds?: number }): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   playVideo(): void;
+  stopVideo(): void;
   mute(): void;
   unMute(): void;
   isMuted(): boolean;
