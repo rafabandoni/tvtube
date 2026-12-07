@@ -9,8 +9,12 @@ import {
   type YTPlayer,
 } from "../lib/youtube";
 
-/** "break": the station break that closes the day (no video on air). */
-export type Signal = "tuning" | "on" | "off" | "break";
+/**
+ * "break": the station break that closes the day (no video on air).
+ * "ad": YouTube is (most likely) showing an ad; it must stay visible and
+ * clickable, so no static on top of it.
+ */
+export type Signal = "tuning" | "on" | "off" | "break" | "ad";
 
 interface Props {
   /** Null while a channel's catalog is loading: the player waits on static. */
@@ -29,6 +33,14 @@ interface Props {
 /** Max seconds the player may lag/lead the schedule before we seek. */
 const MAX_DRIFT = 6;
 const SEEK_COOLDOWN_MS = 10_000;
+/**
+ * The IFrame API has no ad events. While an ad runs, the player reports the
+ * scheduled video as unstarted/buffering (or playing with a frozen clock), or
+ * reports another video id. A stall longer than this is treated as an ad.
+ */
+const AD_GRACE_MS = 4_000;
+/** Give up waiting for a "foreign" video (ad) after this long and reload. */
+const AD_MAX_MS = 4 * 60_000;
 
 /**
  * The "antenna": keeps a YouTube embed tuned to whatever the schedule says is
@@ -60,6 +72,19 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
     let timer: number | undefined;
     let ready = false;
     let lastPlayingId = "";
+    /** Video id last passed to loadVideoById ("" after stopVideo). */
+    let requestedId = "";
+    /** When the player stopped making progress on the scheduled video (0: it isn't stalled). */
+    let stallSince = 0;
+    let lastTime = -1;
+    let inAd = false;
+
+    const stop = (p: YTPlayer) => {
+      p.stopVideo();
+      requestedId = "";
+      stallSince = 0;
+      inAd = false;
+    };
 
     const setCaptions = (p: YTPlayer) => {
       const { prefs, language: lang } = captionsRef.current;
@@ -74,7 +99,7 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
       const p = playerRef.current;
       const schedule = scheduleRef.current;
       if (!schedule) {
-        if (p && ready && p.getPlayerState() !== PlayerState.CUED) p.stopVideo();
+        if (p && ready && p.getPlayerState() !== PlayerState.CUED) stop(p);
         return onSignalRef.current("tuning");
       }
       const np = schedule.nowPlaying(clock(), 0);
@@ -82,7 +107,7 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
       if (!np.item.video) {
         if (p && ready) {
           const state = p.getPlayerState();
-          if (state !== PlayerState.CUED && state !== PlayerState.UNSTARTED && state !== PlayerState.ENDED) p.stopVideo();
+          if (state !== PlayerState.CUED && state !== PlayerState.UNSTARTED && state !== PlayerState.ENDED) stop(p);
         }
         return onSignalRef.current("break");
       }
@@ -91,17 +116,49 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
       if (!p || !ready) return;
       if (failedRef.current) failedRef.current = null;
 
-      if (p.getVideoData()?.video_id !== id) {
+      const now = Date.now();
+      const playerId = p.getVideoData()?.video_id;
+      // Reload when the schedule moved on, or when a foreign video (an ad,
+      // presumably) has been on for far too long.
+      if (requestedId !== id || (playerId !== id && stallSince && now - stallSince > AD_MAX_MS)) {
         onSignalRef.current("tuning");
         p.loadVideoById({ videoId: id, startSeconds: np.offset });
-        lastSeekRef.current = Date.now();
+        requestedId = id;
+        stallSince = 0;
+        lastTime = -1;
+        inAd = false;
+        lastSeekRef.current = now;
         return;
       }
+
       const state = p.getPlayerState();
+      const time = p.getCurrentTime();
+      const stalled =
+        playerId !== id ||
+        state === PlayerState.UNSTARTED ||
+        state === PlayerState.BUFFERING ||
+        (state === PlayerState.PLAYING && time === lastTime) ||
+        // Clicking an ad opens the advertiser and pauses it: still the ad.
+        (state === PlayerState.PAUSED && inAd);
+      lastTime = time;
+      if (!stalled) stallSince = 0;
+      else if (!stallSince) stallSince = now;
+
+      const wasInAd = inAd;
+      inAd = stalled && now - stallSince > AD_GRACE_MS;
+      if (inAd) {
+        onSignalRef.current("ad");
+        // Never seek or reload during an ad: YouTube must play it through
+        // (or until the viewer skips it). We catch up with the schedule after.
+        if (state === PlayerState.PAUSED) p.playVideo();
+        return;
+      }
+      if (wasInAd && state === PlayerState.PLAYING) onSignalRef.current("on");
+
       if (state === PlayerState.PAUSED || state === PlayerState.CUED || state === PlayerState.UNSTARTED) {
         p.playVideo();
       }
-      if (state === PlayerState.PLAYING && Date.now() - lastSeekRef.current > SEEK_COOLDOWN_MS) {
+      if (state === PlayerState.PLAYING && now - lastSeekRef.current > SEEK_COOLDOWN_MS) {
         if (Math.abs(p.getCurrentTime() - np.offset) > MAX_DRIFT) {
           p.seekTo(np.offset + 1, true);
           lastSeekRef.current = Date.now();
@@ -153,7 +210,8 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
                 setCaptions(e.target);
               }
             }
-            else if (e.data === PlayerState.BUFFERING || e.data === PlayerState.ENDED) onSignalRef.current("tuning");
+            // Ads buffer too: don't cover them with static.
+            else if (e.data === PlayerState.BUFFERING ? !inAd : e.data === PlayerState.ENDED) onSignalRef.current("tuning");
           },
           onApiChange: (e) => {
             const id = e.target.getVideoData()?.video_id ?? "";
