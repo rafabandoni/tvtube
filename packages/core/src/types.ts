@@ -48,11 +48,31 @@ export interface ChannelConfig {
 
 /** One programmed slot in the schedule. */
 export interface ScheduleItem {
-  video: Video;
+  /**
+   * The video on air, or null for a station break: the few minutes at the end
+   * of the day that no remaining video fits into.
+   */
+  video: Video | null;
   /** Epoch ms when this slot starts. */
   start: number;
-  /** Epoch ms when this slot ends (may be cut at the day boundary). */
+  /** Epoch ms when this slot ends. */
   end: number;
+}
+
+/**
+ * A channel's frozen program for one broadcast day, generated the evening
+ * before (scripts/build-grade.ts) and served at /grade/<channelId>/<date>.json.
+ */
+export interface DayGrade {
+  channelId: string;
+  /** Broadcast day in Brasília, YYYY-MM-DD (see dayKey). */
+  date: string;
+  /** Day index (see dayIndexAt). */
+  day: number;
+  /** ISO timestamp of when the grade was generated. */
+  generatedAt: string;
+  /** Slots from 00:00 to 24:00, back to back. */
+  items: ScheduleItem[];
 }
 
 /** What is on air at a given instant. */

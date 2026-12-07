@@ -7,6 +7,10 @@
 | `main`    | Produção. Só recebe merges de `release/*` e `hotfix/*`. Cada merge vira uma tag `vX.Y.Z`. |
 | `develop` | Integração. Base de todo trabalho novo.                      |
 
+A branch `dados` é especial: guarda só catálogos e grades, é escrita pelo
+GitHub Actions todo dia às ~21h e **não** faz parte do Git Flow (não sai nem
+volta para nenhuma outra branch).
+
 ## Branches temporárias
 
 | Tipo        | Sai de    | Volta para           | Nome                       |

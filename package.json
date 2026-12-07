@@ -1,7 +1,7 @@
 {
   "name": "tvtube",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "workspaces": [
     "packages/*",
@@ -13,6 +13,7 @@
     "preview": "npm run preview -w @tvtube/web",
     "test": "npm test -w @tvtube/core",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "catalog": "node scripts/fetch-catalog.ts"
+    "catalog": "node scripts/fetch-catalog.ts",
+    "grade": "node scripts/build-grade.ts"
   }
 }

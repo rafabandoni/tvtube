@@ -1,4 +1,4 @@
-import { CHANNELS, type ChannelConfig, type ChannelSchedule } from "@tvtube/core";
+import { CHANNELS, slotTitle, type ChannelConfig, type ChannelSchedule } from "@tvtube/core";
 
 interface Props {
   current: ChannelConfig;
@@ -24,7 +24,7 @@ export function ChannelsPanel({ current, schedules, now, onTune }: Props) {
               <span className="channel-number">{c.number}</span>
               <span className="channel-body">
                 <span className="channel-name">{c.name}</span>
-                <span className="channel-now">{item ? item.video.title : "Sintonizando…"}</span>
+                <span className="channel-now">{item ? slotTitle(item) : "Sintonizando…"}</span>
                 <span className="bar">
                   <span style={{ width: `${progress * 100}%` }} />
                 </span>

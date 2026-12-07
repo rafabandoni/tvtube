@@ -9,7 +9,8 @@ import {
   type YTPlayer,
 } from "../lib/youtube";
 
-export type Signal = "tuning" | "on" | "off";
+/** "break": the station break that closes the day (no video on air). */
+export type Signal = "tuning" | "on" | "off" | "break";
 
 interface Props {
   /** Null while a channel's catalog is loading: the player waits on static. */
@@ -78,6 +79,13 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
       }
       const np = schedule.nowPlaying(clock(), 0);
       if (!np) return onSignalRef.current("off");
+      if (!np.item.video) {
+        if (p && ready) {
+          const state = p.getPlayerState();
+          if (state !== PlayerState.CUED && state !== PlayerState.UNSTARTED && state !== PlayerState.ENDED) p.stopVideo();
+        }
+        return onSignalRef.current("break");
+      }
       const id = np.item.video.id;
       if (failedRef.current === id) return onSignalRef.current("off");
       if (!p || !ready) return;
@@ -134,6 +142,8 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
           },
           onStateChange: (e) => {
             if (e.data === PlayerState.PLAYING) {
+              // stopVideo() during the break can still report PLAYING once.
+              if (!scheduleRef.current?.nowPlaying(clock(), 0)?.item.video) return;
               onSignalRef.current("on");
               // YouTube turns captions back on per video (it does so for
               // muted autoplay), so re-apply the viewer's choice each time.
@@ -156,7 +166,7 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
           },
           onError: (e) => {
             // 2: bad id, 5: html5 error, 100: removed/private, 101/150: embed blocked.
-            failedRef.current = scheduleRef.current?.nowPlaying(clock(), 0)?.item.video.id ?? null;
+            failedRef.current = scheduleRef.current?.nowPlaying(clock(), 0)?.item.video?.id ?? null;
             console.warn("YouTube error", e.data, failedRef.current);
             onSignalRef.current("off");
           },
