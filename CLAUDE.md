@@ -20,6 +20,14 @@ e comandos em [README.md](README.md).
 - **Grade estável:** vídeos publicados durante o dia só entram no dia
   seguinte; cada vídeo tem sua própria semente. Mudanças no algoritmo mudam o
   que está no ar para todos; cubra com testes em `schedule.test.ts`.
+- **Dia de 00:00 a 24:00 sem cortar vídeo:** o fim do dia é "encaixado"
+  (vídeo que cabe → repetição curta → intervalo com `video: null`). A UI
+  precisa tratar `video: null` (use `slotTitle`).
+- **Grade congelada:** o deploy diário (~21h, `deploy.yml`) roda
+  `npm run catalog` + `npm run grade` e guarda `catalog/` e `grade/` na branch
+  `dados` (só o robô escreve nela; não é Git Flow). O site lê
+  `grade/<canal>/<data>.json` de hoje e amanhã e só usa o catálogo se faltar
+  grade. Arquivo de grade já publicado nunca é reescrito.
 - **`packages/core` não pode depender de DOM nem de React:** ele será
   reutilizado em React Native e apps de TV. Lógica de canal, grade e
   preferências vai lá; o que é de navegador fica em `apps/web`.
@@ -31,8 +39,9 @@ e comandos em [README.md](README.md).
 ## Catálogos de vídeos
 
 - O jeito oficial é `npm run catalog` (YouTube Data API v3), que precisa de
-  `YOUTUBE_API_KEY` no `.env` (nunca commitar a chave; em Actions, usar
-  Secret). **O usuário ainda não criou a chave.**
+  `YOUTUBE_API_KEY` no `.env` (nunca commitar a chave; em Actions, Secret
+  `YOUTUBE_API_KEY`). Sem o Secret, o deploy diário só gera a grade com o
+  catálogo que já existe. A chave já existe (no `.env` do usuário e no Secret).
 - Os catálogos atuais são **sementes** (~25 vídeos mais recentes de cada
   canal), tiradas da página pública do canal.
 - **Não** use a API interna do YouTube (`youtubei/v1`, chave extraída da

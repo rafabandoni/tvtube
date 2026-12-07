@@ -23,6 +23,15 @@ Canais:
 - **Grade estável.** Vídeos publicados durante o dia só entram no dia
   seguinte, e cada vídeo tem sua própria semente: atualizar o catálogo não
   muda o que está no ar.
+- **00:00 às 23:59, sem cortar vídeo.** Perto da meia-noite entra o próximo
+  vídeo que ainda cabe; se nenhum couber, repete um curto já exibido no dia; o
+  que sobrar (segundos ou poucos minutos) vira um **intervalo** com barras de
+  cor e contagem regressiva.
+- **Grade do dia seguinte às 21h.** Todo dia às ~21h (Brasília) o GitHub
+  Actions atualiza os catálogos, congela a grade de amanhã em
+  `grade/<canal>/<AAAA-MM-DD>.json` e publica o site. Uma grade publicada
+  nunca é reescrita. Se a grade de um dia faltar, o site calcula a partir do
+  catálogo (mesmo algoritmo).
 - **Ao vivo de verdade.** Não dá para pausar nem pular; se o player atrasar
   mais de 6 s, ele volta para o ponto "ao vivo". O relógio do aparelho é
   corrigido pelo cabeçalho `Date` do servidor.
@@ -36,8 +45,13 @@ apps/web        Site (Vite + React) com o player do YouTube (IFrame API).
 apps/web/public/catalog/<canal>.json
                 Catálogo de vídeos de cada canal; servido como arquivo
                 estático, também funciona como "API" para os futuros apps.
+apps/web/public/grade/<canal>/<data>.json
+                Grade congelada de cada dia (gerada, não versionada em
+                develop/main: fica na branch `dados`).
 scripts/fetch-catalog.ts
                 Atualiza os catálogos pela YouTube Data API v3.
+scripts/build-grade.ts
+                Congela a grade de hoje e de amanhã (`npm run grade`).
 ```
 
 ## Rodando
@@ -66,10 +80,15 @@ no Brasil. Custa ~2 unidades de cota a cada 50 vídeos (cota diária grátis:
 
 - **CI** (`.github/workflows/ci.yml`): todo PR para `main` ou `develop` roda
   typecheck, testes e build. Use como check obrigatório nas regras de branch.
-- **Deploy** (`.github/workflows/deploy.yml`): todo push em `main` (merge de
-  `release/*` ou `hotfix/*`) roda o CI e publica no GitHub Pages, em
-  `https://rafabandoni.github.io/tvtube/`. Também pode ser disparado à mão na
-  aba Actions.
+- **Deploy** (`.github/workflows/deploy.yml`): publica no GitHub Pages, em
+  `https://rafabandoni.github.io/tvtube/`:
+  - todo push em `main` (merge de `release/*` ou `hotfix/*`);
+  - **todo dia às ~21h (Brasília)**: atualiza os catálogos (se o Secret
+    `YOUTUBE_API_KEY` existir), gera a grade de amanhã e publica;
+  - à mão, na aba Actions → Deploy → "Run workflow" (também atualiza).
+
+  Catálogos e grades ficam na branch **`dados`** (só dados, sem código),
+  escrita apenas pelo robô do Actions. Não abra PR nem faça merge dela.
 
 Para testar localmente como no Pages: `npm run build` com
 `BASE_PATH=/tvtube/` e `npm run preview -- --base /tvtube/`.
@@ -95,7 +114,6 @@ Instruções para sessões do Claude Code ficam em [CLAUDE.md](CLAUDE.md).
 
 ## Próximos passos
 
-- Rodar `npm run catalog` periodicamente (ex.: GitHub Action diária).
 - Novos canais: adicionar em `packages/core/src/channels.ts` e rodar
   `npm run catalog -- <id-do-canal>`.
 - Apps: Expo/React Native (celular e Android TV/Fire TV) usando

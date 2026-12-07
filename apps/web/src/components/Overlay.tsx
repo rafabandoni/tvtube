@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ChannelConfig, NowPlaying } from "@tvtube/core";
+import { slotTitle, type ChannelConfig, type NowPlaying } from "@tvtube/core";
 import { formatClock, formatDuration } from "../lib/format";
 
 export type Panel = "guide" | "settings" | "channels" | null;
@@ -50,7 +50,7 @@ export function Overlay(p: Props) {
         {item && (
           <div className="now">
             <div className="now-label">Agora</div>
-            <div className="now-title">{item.video.title}</div>
+            <div className="now-title">{slotTitle(item)}</div>
             <div className="now-progress">
               <span>{formatClock(item.start)}</span>
               <div className="bar">
@@ -59,10 +59,15 @@ export function Overlay(p: Props) {
               <span>{formatClock(item.end)}</span>
             </div>
             <div className="now-meta">
-              termina em {formatDuration((item.end - now) / 1000)} ·{" "}
-              <a href={`https://www.youtube.com/watch?v=${item.video.id}`} target="_blank" rel="noreferrer">
-                ver no YouTube
-              </a>
+              termina em {formatDuration((item.end - now) / 1000)}
+              {item.video && (
+                <>
+                  {" · "}
+                  <a href={`https://www.youtube.com/watch?v=${item.video.id}`} target="_blank" rel="noreferrer">
+                    ver no YouTube
+                  </a>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -72,7 +77,7 @@ export function Overlay(p: Props) {
             <ol>
               {np.upNext.slice(0, 3).map((n) => (
                 <li key={n.start}>
-                  <time>{formatClock(n.start)}</time> {n.video.title}
+                  <time>{formatClock(n.start)}</time> {slotTitle(n)}
                 </li>
               ))}
             </ol>
@@ -139,13 +144,13 @@ export function Overlay(p: Props) {
           {item && (
             <li className="is-now">
               <time>{formatClock(item.start)}</time>
-              <span>{item.video.title}</span>
+              <span>{slotTitle(item)}</span>
             </li>
           )}
           {p.guide.map((n) => (
             <li key={n.start}>
               <time>{formatClock(n.start)}</time>
-              <span>{n.video.title}</span>
+              <span>{slotTitle(n)}</span>
             </li>
           ))}
         </ol>
