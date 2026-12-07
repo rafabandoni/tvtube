@@ -3,6 +3,11 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.5.0] — 2026-12-07
+
+### Adicionado
+- Seis canais novos, com catálogo completo: **4 · Corbucci Eats**, **5 · Marina Guaragna**, **6 · Aqueles Caras**, **7 · Cortes do CidCidoso**, **8 · alanzoka** (aceita vídeos de até 4h) e **9 · Cortes do Casimito**.
+
 ## [0.4.0] — 2026-12-07
 
 ### Adicionado
