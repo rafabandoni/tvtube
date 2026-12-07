@@ -1,17 +1,24 @@
+import type { ReactNode } from "react";
 import type { ChannelConfig, NowPlaying } from "@tvtube/core";
 import { formatClock, formatDuration } from "../lib/format";
+
+export type Panel = "guide" | "settings" | null;
 
 interface Props {
   channel: ChannelConfig;
   now: number;
   np: NowPlaying | undefined;
   infoVisible: boolean;
-  guideOpen: boolean;
+  panel: Panel;
   guide: NowPlaying["upNext"];
+  /** Content of the settings panel. */
+  settings: ReactNode;
   muted: boolean;
+  captionsOn: boolean;
   onUnmute: () => void;
   onToggleMute: () => void;
-  onToggleGuide: () => void;
+  onToggleCaptions: () => void;
+  onPanel: (p: Panel) => void;
   onFullscreen: () => void;
 }
 
@@ -72,8 +79,14 @@ export function Overlay(p: Props) {
           <button onClick={p.onToggleMute} title="Som (M)">
             <SpeakerIcon muted={p.muted} />
           </button>
-          <button onClick={p.onToggleGuide} title="Programação (G)">
+          <button onClick={p.onToggleCaptions} title="Legendas (C)" aria-pressed={p.captionsOn}>
+            <CaptionsIcon on={p.captionsOn} />
+          </button>
+          <button onClick={() => p.onPanel(p.panel === "guide" ? null : "guide")} title="Programação (G)">
             <GuideIcon />
+          </button>
+          <button onClick={() => p.onPanel(p.panel === "settings" ? null : "settings")} title="Configurações (S)">
+            <GearIcon />
           </button>
           <button onClick={p.onFullscreen} title="Tela cheia (F)">
             <FullscreenIcon />
@@ -81,10 +94,20 @@ export function Overlay(p: Props) {
         </div>
       </div>
 
-      <aside className={`guide ${p.guideOpen ? "is-open" : ""}`} aria-hidden={!p.guideOpen}>
+      <aside className={`panel ${p.panel === "settings" ? "is-open" : ""}`} aria-hidden={p.panel !== "settings"}>
+        <header>
+          <h2>Configurações</h2>
+          <button onClick={() => p.onPanel(null)} aria-label="Fechar">
+            ✕
+          </button>
+        </header>
+        {p.settings}
+      </aside>
+
+      <aside className={`panel guide ${p.panel === "guide" ? "is-open" : ""}`} aria-hidden={p.panel !== "guide"}>
         <header>
           <h2>Programação</h2>
-          <button onClick={p.onToggleGuide} aria-label="Fechar">
+          <button onClick={() => p.onPanel(null)} aria-label="Fechar">
             ✕
           </button>
         </header>
@@ -116,6 +139,35 @@ function SpeakerIcon({ muted }: { muted: boolean }) {
       ) : (
         <path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
       )}
+    </svg>
+  );
+}
+
+function CaptionsIcon({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M10.5 10.2a2.2 2.2 0 100 3.6M17 10.2a2.2 2.2 0 100 3.6"
+        fill="none"
+        stroke={on ? "#111" : "currentColor"}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

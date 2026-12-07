@@ -70,8 +70,16 @@ Para testar localmente como no Pages: `npm run build` com
 
 ## Atalhos
 
-`M` som · `G` programação · `F` tela cheia · `↑/↓` ou `Channel+/−` troca de
-canal · `Enter` ativa o som. Funcionam com controle remoto de smart TV.
+`M` som · `C` legendas · `S` configurações · `G` programação · `F` tela
+cheia · `↑/↓` ou `Channel+/−` troca de canal · `Enter` ativa o som.
+
+## Configurações do espectador
+
+Na engrenagem (ou `S`): legendas desligadas (padrão), no idioma original do
+canal ou traduzidas automaticamente pelo YouTube (~150 idiomas), e o tamanho
+da legenda. Fica salvo no navegador (`localStorage`). O modelo das
+preferências está em `packages/core/src/settings.ts`, para os apps usarem o
+mesmo formato. Funcionam com controle remoto de smart TV.
 
 ## Contribuindo
 

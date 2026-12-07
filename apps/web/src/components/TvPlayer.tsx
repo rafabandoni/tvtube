@@ -1,6 +1,13 @@
 import { useEffect, useRef } from "react";
-import type { ChannelSchedule } from "@tvtube/core";
-import { PlayerState, loadYouTubeApi, type YTPlayer } from "../lib/youtube";
+import type { ChannelSchedule, ViewerSettings } from "@tvtube/core";
+import {
+  PlayerState,
+  applyCaptions,
+  getTranslationLanguages,
+  loadYouTubeApi,
+  type CaptionLanguage,
+  type YTPlayer,
+} from "../lib/youtube";
 
 export type Signal = "tuning" | "on" | "off";
 
@@ -9,7 +16,12 @@ interface Props {
   /** Current time in epoch ms, already corrected for clock error. */
   clock: () => number;
   muted: boolean;
+  captions: ViewerSettings["captions"];
+  /** Spoken language of the channel, used as the caption source track. */
+  language: string;
   onSignal: (s: Signal) => void;
+  /** Languages YouTube can translate captions into, once known. */
+  onTranslationLanguages?: (langs: CaptionLanguage[]) => void;
 }
 
 /** Max seconds the player may lag/lead the schedule before we seek. */
@@ -21,7 +33,7 @@ const SEEK_COOLDOWN_MS = 10_000;
  * on air. Viewers can't pause or skip; if they fall behind, we seek back to
  * live, like real TV.
  */
-export function TvPlayer({ schedule, clock, muted, onSignal }: Props) {
+export function TvPlayer({ schedule, clock, muted, captions, language, onSignal, onTranslationLanguages }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const failedRef = useRef<string | null>(null);
@@ -29,11 +41,27 @@ export function TvPlayer({ schedule, clock, muted, onSignal }: Props) {
   const mutedRef = useRef(muted);
   const onSignalRef = useRef(onSignal);
   onSignalRef.current = onSignal;
+  const onLangsRef = useRef(onTranslationLanguages);
+  onLangsRef.current = onTranslationLanguages;
+  const captionsRef = useRef({ prefs: captions, language });
+  captionsRef.current = { prefs: captions, language };
+  /** Video id + prefs last applied from onApiChange; stops apply/apiChange loops. */
+  const captionsKeyRef = useRef("");
 
   useEffect(() => {
     let cancelled = false;
     let timer: number | undefined;
     let ready = false;
+    let lastPlayingId = "";
+
+    const setCaptions = (p: YTPlayer) => {
+      const { prefs, language: lang } = captionsRef.current;
+      try {
+        applyCaptions(p, prefs, lang);
+      } catch (err) {
+        console.warn("captions", err);
+      }
+    };
 
     const sync = () => {
       const p = playerRef.current;
@@ -90,8 +118,26 @@ export function TvPlayer({ schedule, clock, muted, onSignal }: Props) {
             sync();
           },
           onStateChange: (e) => {
-            if (e.data === PlayerState.PLAYING) onSignalRef.current("on");
+            if (e.data === PlayerState.PLAYING) {
+              onSignalRef.current("on");
+              // YouTube turns captions back on per video (it does so for
+              // muted autoplay), so re-apply the viewer's choice each time.
+              const id = e.target.getVideoData()?.video_id ?? "";
+              if (id !== lastPlayingId) {
+                lastPlayingId = id;
+                setCaptions(e.target);
+              }
+            }
             else if (e.data === PlayerState.BUFFERING || e.data === PlayerState.ENDED) onSignalRef.current("tuning");
+          },
+          onApiChange: (e) => {
+            const id = e.target.getVideoData()?.video_id ?? "";
+            const key = `${id}|${JSON.stringify(captionsRef.current.prefs)}`;
+            const langs = getTranslationLanguages(e.target);
+            if (langs.length) onLangsRef.current?.(langs);
+            if (key === captionsKeyRef.current) return;
+            captionsKeyRef.current = key;
+            setCaptions(e.target);
           },
           onError: (e) => {
             // 2: bad id, 5: html5 error, 100: removed/private, 101/150: embed blocked.
@@ -123,6 +169,16 @@ export function TvPlayer({ schedule, clock, muted, onSignal }: Props) {
       p.setVolume(100);
     }
   }, [muted]);
+
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p || typeof p.loadModule !== "function") return;
+    try {
+      applyCaptions(p, captions, language);
+    } catch (err) {
+      console.warn("captions", err);
+    }
+  }, [captions, language]);
 
   return <div className="player" ref={hostRef} />;
 }

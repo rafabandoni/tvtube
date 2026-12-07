@@ -3,7 +3,10 @@ import { CHANNELS, ChannelSchedule, type ChannelConfig } from "@tvtube/core";
 import { loadCatalog } from "./lib/catalog";
 import { TvPlayer, type Signal } from "./components/TvPlayer";
 import { Static } from "./components/Static";
-import { Overlay } from "./components/Overlay";
+import { Overlay, type Panel } from "./components/Overlay";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { useViewerSettings } from "./lib/settings";
+import type { CaptionLanguage } from "./lib/youtube";
 
 const INFO_MS = 4000;
 
@@ -25,7 +28,22 @@ export function App() {
   // Browsers only autoplay muted; unmuting needs a tap or key press.
   const [muted, setMuted] = useState(true);
   const [infoUntil, setInfoUntil] = useState(0);
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [settings, updateSettings] = useViewerSettings();
+  const [translationLanguages, setTranslationLanguages] = useState<CaptionLanguage[]>([]);
+  const captionsOn = settings.captions.mode !== "off";
+  const toggleCaptions = useCallback(
+    () =>
+      updateSettings((s) => ({
+        ...s,
+        captions: { ...s.captions, mode: s.captions.mode === "off" ? "original" : "off" },
+      })),
+    [updateSettings],
+  );
+  const onTranslationLanguages = useCallback(
+    (langs: CaptionLanguage[]) => setTranslationLanguages((prev) => (prev.length ? prev : langs)),
+    [],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -82,17 +100,19 @@ export function App() {
       const k = e.key.toLowerCase();
       if (k === "m") toggleMute();
       else if (k === "f") fullscreen();
-      else if (k === "g") setGuideOpen((o) => !o);
-      else if (k === "escape") setGuideOpen(false);
+      else if (k === "g") setPanel((o) => (o === "guide" ? null : "guide"));
+      else if (k === "s") setPanel((o) => (o === "settings" ? null : "settings"));
+      else if (k === "c") toggleCaptions();
+      else if (k === "escape") setPanel(null);
       else if (k === "channelup" || k === "pageup" || k === "arrowup") zap(1);
       else if (k === "channeldown" || k === "pagedown" || k === "arrowdown") zap(-1);
       else if (muted && (k === "enter" || k === " ")) unmute();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [poke, toggleMute, fullscreen, zap, unmute, muted]);
+  }, [poke, toggleMute, toggleCaptions, fullscreen, zap, unmute, muted]);
 
-  const infoVisible = Date.now() < infoUntil || guideOpen;
+  const infoVisible = Date.now() < infoUntil || panel !== null;
   const staticLabel = error
     ? "Sem sinal"
     : !schedule
@@ -113,21 +133,46 @@ export function App() {
         }
       }}
     >
-      {schedule && <TvPlayer schedule={schedule} clock={clock} muted={muted} onSignal={setSignal} />}
+      {schedule && (
+        <TvPlayer
+          schedule={schedule}
+          clock={clock}
+          muted={muted}
+          captions={settings.captions}
+          language={channel.language}
+          onSignal={setSignal}
+          onTranslationLanguages={onTranslationLanguages}
+        />
+      )}
       <Static visible={signal !== "on" || !schedule} label={staticLabel} />
       <Overlay
         channel={channel}
         now={now}
         np={np}
         infoVisible={infoVisible}
-        guideOpen={guideOpen}
+        panel={panel}
         guide={guide}
+        settings={
+          <SettingsPanel
+            settings={settings}
+            sourceLanguageName={languageName(channel.language)}
+            translationLanguages={translationLanguages}
+            onChange={updateSettings}
+          />
+        }
         muted={muted}
+        captionsOn={captionsOn}
         onUnmute={unmute}
         onToggleMute={toggleMute}
-        onToggleGuide={() => setGuideOpen((o) => !o)}
+        onToggleCaptions={toggleCaptions}
+        onPanel={setPanel}
         onFullscreen={fullscreen}
       />
     </div>
   );
+}
+
+function languageName(code: string): string {
+  const name = new Intl.DisplayNames(["pt-BR"], { type: "language" }).of(code) ?? code;
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
