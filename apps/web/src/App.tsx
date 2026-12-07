@@ -8,7 +8,8 @@ import { Overlay } from "./components/Overlay";
 const INFO_MS = 4000;
 
 function channelFromUrl(): ChannelConfig {
-  const slug = window.location.pathname.replace(/^\/+|\/+$/g, "");
+  // BASE_URL is "/" locally and "/tvtube/" on GitHub Pages.
+  const slug = window.location.pathname.slice(import.meta.env.BASE_URL.length).replace(/^\/+|\/+$/g, "");
   return CHANNELS.find((c) => c.id === slug) ?? CHANNELS[0]!;
 }
 
@@ -69,7 +70,7 @@ export function App() {
     setChannel((c) => {
       const i = CHANNELS.indexOf(c);
       const next = CHANNELS[(i + dir + CHANNELS.length) % CHANNELS.length]!;
-      window.history.replaceState(null, "", `/${next.id}`);
+      window.history.replaceState(null, "", `${import.meta.env.BASE_URL}${next.id}`);
       return next;
     });
   }, []);
