@@ -3,7 +3,13 @@
 TV aberta feita de vídeos do YouTube: canais que passam vídeos 24h por dia, em
 ordem aleatória, e todo mundo que liga vê a mesma coisa ao mesmo tempo.
 
-Primeiro canal: **1 · Manual do Mundo** (`@manualdomundo`).
+Canais:
+
+| Nº | Canal | YouTube |
+|----|-------|---------|
+| 1 | Manual do Mundo | `@manualdomundo` |
+| 2 | Mundo Sem Fim | `@MundoSemFim` |
+| 3 | Jovem Nerd | `@JovemNerd` |
 
 ## Como funciona
 
@@ -45,8 +51,8 @@ npm run build        # gera apps/web/dist (site estático)
 
 ### Atualizar o catálogo
 
-O catálogo versionado hoje é uma **semente com só os ~24 vídeos mais
-recentes**. Para puxar o canal inteiro:
+Os catálogos versionados hoje são **sementes com só os ~25 vídeos mais
+recentes** de cada canal. Para puxar os canais inteiros:
 
 1. Crie uma chave da YouTube Data API v3 no Google Cloud Console.
 2. Copie `.env.example` para `.env` e preencha `YOUTUBE_API_KEY`.
@@ -70,17 +76,28 @@ Para testar localmente como no Pages: `npm run build` com
 
 ## Atalhos
 
-`M` som · `G` programação · `F` tela cheia · `↑/↓` ou `Channel+/−` troca de
-canal · `Enter` ativa o som. Funcionam com controle remoto de smart TV.
+`M` som · `C` legendas · `S` configurações · `G` programação · `L` canais ·
+`F` tela cheia · `1`–`9` vai direto ao canal · `↑/↓` ou `Channel+/−` troca de
+canal · `Enter` ativa o som. No celular, deslize para cima/baixo para zapear.
+
+## Configurações do espectador
+
+Na engrenagem (ou `S`): legendas desligadas (padrão), no idioma original do
+canal ou traduzidas automaticamente pelo YouTube (~150 idiomas), e o tamanho
+da legenda. Fica salvo no navegador (`localStorage`). O modelo das
+preferências está em `packages/core/src/settings.ts`, para os apps usarem o
+mesmo formato. Funcionam com controle remoto de smart TV.
 
 ## Contribuindo
 
 O projeto segue Git Flow (`main` ← `release/*` ← `develop` ← `feature/*`, e `hotfix/*` a partir de `main`). Detalhes em [CONTRIBUTING.md](CONTRIBUTING.md).
+Instruções para sessões do Claude Code ficam em [CLAUDE.md](CLAUDE.md).
 
 ## Próximos passos
 
 - Rodar `npm run catalog` periodicamente (ex.: GitHub Action diária).
-- Novos canais: adicionar em `packages/core/src/channels.ts`.
+- Novos canais: adicionar em `packages/core/src/channels.ts` e rodar
+  `npm run catalog -- <id-do-canal>`.
 - Apps: Expo/React Native (celular e Android TV/Fire TV) usando
   `@tvtube/core` e `react-native-youtube-iframe`; Tizen/webOS podem
   empacotar o próprio site.
