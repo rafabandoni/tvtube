@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CHANNELS, ChannelSchedule, type ChannelConfig } from "@tvtube/core";
+import { CHANNELS, ChannelSchedule, getChannelByNumber, type ChannelConfig } from "@tvtube/core";
 import { loadCatalog } from "./lib/catalog";
 import { TvPlayer, type Signal } from "./components/TvPlayer";
 import { Static } from "./components/Static";
 import { Overlay, type Panel } from "./components/Overlay";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { ChannelsPanel } from "./components/ChannelsPanel";
 import { useViewerSettings } from "./lib/settings";
 import type { CaptionLanguage } from "./lib/youtube";
 
 const INFO_MS = 4000;
+/** Minimum vertical swipe (px) that changes channel on touch screens. */
+const SWIPE_PX = 70;
 
 function channelFromUrl(): ChannelConfig {
   // BASE_URL is "/" locally and "/tvtube/" on GitHub Pages.
@@ -18,8 +21,10 @@ function channelFromUrl(): ChannelConfig {
 
 export function App() {
   const [channel, setChannel] = useState(channelFromUrl);
-  const [schedule, setSchedule] = useState<ChannelSchedule | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [schedules, setSchedules] = useState<ReadonlyMap<string, ChannelSchedule>>(new Map());
+  const [errors, setErrors] = useState<ReadonlySet<string>>(new Set());
+  const schedule = schedules.get(channel.id) ?? null;
+  const error = errors.has(channel.id);
   const clockOffset = useRef(0);
   const clock = useCallback(() => Date.now() + clockOffset.current, []);
 
@@ -45,21 +50,24 @@ export function App() {
     [],
   );
 
+  // Catalogs are small static files: load every channel up front so zapping
+  // and the channel list are instant.
   useEffect(() => {
-    let alive = true;
-    setSchedule(null);
-    setError(null);
-    loadCatalog(channel.id)
-      .then(({ catalog, clockOffset: off }) => {
-        if (!alive) return;
-        clockOffset.current = off;
-        setSchedule(new ChannelSchedule(channel, catalog.videos));
-      })
-      .catch((e: Error) => alive && setError(e.message));
+    for (const c of CHANNELS) {
+      loadCatalog(c.id)
+        .then(({ catalog, clockOffset: off }) => {
+          if (off) clockOffset.current = off;
+          setSchedules((m) => new Map(m).set(c.id, new ChannelSchedule(c, catalog.videos)));
+        })
+        .catch((e: Error) => {
+          console.warn(c.id, e.message);
+          setErrors((s) => new Set(s).add(c.id));
+        });
+    }
+  }, []);
+
+  useEffect(() => {
     document.title = `${channel.number} · ${channel.name} — TVTube`;
-    return () => {
-      alive = false;
-    };
   }, [channel]);
 
   useEffect(() => {
@@ -84,14 +92,19 @@ export function App() {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.();
   }, []);
-  const zap = useCallback((dir: 1 | -1) => {
-    setChannel((c) => {
-      const i = CHANNELS.indexOf(c);
-      const next = CHANNELS[(i + dir + CHANNELS.length) % CHANNELS.length]!;
-      window.history.replaceState(null, "", `${import.meta.env.BASE_URL}${next.id}`);
-      return next;
-    });
+  const tune = useCallback((next: ChannelConfig) => {
+    window.history.replaceState(null, "", `${import.meta.env.BASE_URL}${next.id}`);
+    setChannel(next);
+    setInfoUntil(Date.now() + INFO_MS);
   }, []);
+  const zap = useCallback(
+    (dir: 1 | -1) => {
+      const i = CHANNELS.indexOf(channel);
+      tune(CHANNELS[(i + dir + CHANNELS.length) % CHANNELS.length]!);
+    },
+    [channel, tune],
+  );
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   // Keyboard works with TV remotes too (arrows, Enter, channel up/down).
   useEffect(() => {
@@ -103,14 +116,19 @@ export function App() {
       else if (k === "g") setPanel((o) => (o === "guide" ? null : "guide"));
       else if (k === "s") setPanel((o) => (o === "settings" ? null : "settings"));
       else if (k === "c") toggleCaptions();
+      else if (k === "l") setPanel((o) => (o === "channels" ? null : "channels"));
+      else if (/^[1-9]$/.test(k) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const c = getChannelByNumber(Number(k));
+        if (c) tune(c);
+      }
       else if (k === "escape") setPanel(null);
-      else if (k === "channelup" || k === "pageup" || k === "arrowup") zap(1);
-      else if (k === "channeldown" || k === "pagedown" || k === "arrowdown") zap(-1);
+      else if (panel === null && (k === "channelup" || k === "pageup" || k === "arrowup")) zap(1);
+      else if (panel === null && (k === "channeldown" || k === "pagedown" || k === "arrowdown")) zap(-1);
       else if (muted && (k === "enter" || k === " ")) unmute();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [poke, toggleMute, toggleCaptions, fullscreen, zap, unmute, muted]);
+  }, [poke, toggleMute, toggleCaptions, fullscreen, zap, tune, unmute, muted, panel]);
 
   const infoVisible = Date.now() < infoUntil || panel !== null;
   const staticLabel = error
@@ -125,7 +143,22 @@ export function App() {
     <div
       className={`tv ${infoVisible ? "" : "is-idle"}`}
       onMouseMove={poke}
-      onTouchStart={poke}
+      onTouchStart={(e) => {
+        poke();
+        const t = e.touches[0];
+        const onVideo = (e.target as HTMLElement).classList.contains("overlay");
+        touchStart.current = t && onVideo && panel === null ? { x: t.clientX, y: t.clientY } : null;
+      }}
+      onTouchEnd={(e) => {
+        const start = touchStart.current;
+        const t = e.changedTouches[0];
+        touchStart.current = null;
+        if (!start || !t) return;
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        // Swipe up = next channel, swipe down = previous, like a TV app.
+        if (Math.abs(dy) > SWIPE_PX && Math.abs(dy) > Math.abs(dx) * 2) zap(dy < 0 ? 1 : -1);
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("overlay")) {
           if (muted) unmute();
@@ -133,17 +166,15 @@ export function App() {
         }
       }}
     >
-      {schedule && (
-        <TvPlayer
-          schedule={schedule}
-          clock={clock}
-          muted={muted}
-          captions={settings.captions}
-          language={channel.language}
-          onSignal={setSignal}
-          onTranslationLanguages={onTranslationLanguages}
-        />
-      )}
+      <TvPlayer
+        schedule={schedule}
+        clock={clock}
+        muted={muted}
+        captions={settings.captions}
+        language={channel.language}
+        onSignal={setSignal}
+        onTranslationLanguages={onTranslationLanguages}
+      />
       <Static visible={signal !== "on" || !schedule} label={staticLabel} />
       <Overlay
         channel={channel}
@@ -152,6 +183,8 @@ export function App() {
         infoVisible={infoVisible}
         panel={panel}
         guide={guide}
+        channels={<ChannelsPanel current={channel} schedules={schedules} now={now} onTune={tune} />}
+        onZap={zap}
         settings={
           <SettingsPanel
             settings={settings}

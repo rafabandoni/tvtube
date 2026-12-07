@@ -95,7 +95,8 @@ export function SettingsPanel({ settings, sourceLanguageName, translationLanguag
       )}
 
       <p className="hint shortcuts">
-        Atalhos: <kbd>C</kbd> liga/desliga legendas · <kbd>S</kbd> abre esta tela
+        Atalhos: <kbd>C</kbd> legendas · <kbd>S</kbd> esta tela · <kbd>L</kbd> canais · <kbd>1</kbd>–<kbd>9</kbd> ou{" "}
+        <kbd>↑</kbd>/<kbd>↓</kbd> trocar de canal
       </p>
     </div>
   );
