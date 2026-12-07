@@ -1,0 +1,148 @@
+import { hashString, mulberry32 } from "./random.ts";
+import type { ChannelConfig, NowPlaying, ScheduleItem, Video } from "./types.ts";
+
+export const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * The broadcast day starts at midnight in Brasília (UTC-3, no DST since 2019),
+ * which is 03:00 UTC.
+ */
+export const DAY_START_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+export function dayIndexAt(t: number): number {
+  return Math.floor((t - DAY_START_UTC_OFFSET_MS) / DAY_MS);
+}
+
+export function dayStart(dayIndex: number): number {
+  return dayIndex * DAY_MS + DAY_START_UTC_OFFSET_MS;
+}
+
+/** Relative chance of a video being picked on a day starting at `at`. */
+export function recencyWeight(channel: ChannelConfig, video: Video, at: number): number {
+  const ageDays = Math.max(0, (at - Date.parse(video.publishedAt)) / DAY_MS);
+  return Math.max(channel.minWeight, Math.pow(0.5, ageDays / channel.halfLifeDays));
+}
+
+/**
+ * Weighted random order of the videos for one day (Efraimidis–Spirakis:
+ * key = u^(1/w), sorted descending). Each video's random number comes from its
+ * own id, so adding a new video to the catalog does not reshuffle the others.
+ */
+function weightedOrder(channel: ChannelConfig, videos: Video[], day: number, round: number): Video[] {
+  const at = dayStart(day);
+  return videos
+    .map((video) => {
+      const u = mulberry32(hashString(`${channel.id}:${day}:${round}:${video.id}`))();
+      const w = recencyWeight(channel, video, at);
+      return { video, key: Math.log(Math.max(u, 1e-12)) / w };
+    })
+    .sort((a, b) => b.key - a.key)
+    .map((e) => e.video);
+}
+
+export function eligibleVideos(channel: ChannelConfig, videos: Video[], day: number): Video[] {
+  const at = dayStart(day);
+  return videos.filter(
+    (v) =>
+      v.duration >= channel.minDuration &&
+      v.duration <= channel.maxDuration &&
+      // Only videos published before the day began: a catalog refresh during
+      // the day must not change what everyone is watching.
+      Date.parse(v.publishedAt) < at,
+  );
+}
+
+/**
+ * Builds the full program for one broadcast day. The same inputs always give
+ * the same schedule, on any device, with no server involved.
+ */
+export function buildDaySchedule(channel: ChannelConfig, videos: Video[], day: number): ScheduleItem[] {
+  const pool = eligibleVideos(channel, videos, day);
+  const begin = dayStart(day);
+  const finish = begin + DAY_MS;
+  const items: ScheduleItem[] = [];
+  if (pool.length === 0) return items;
+
+  let t = begin;
+  let round = 0;
+  let queue = weightedOrder(channel, pool, day, round);
+  while (t < finish) {
+    if (queue.length === 0) {
+      // Small catalog: start another pass (videos may repeat in the day).
+      queue = weightedOrder(channel, pool, day, ++round);
+      const last = items[items.length - 1];
+      if (last && queue[0]?.id === last.video.id && queue.length > 1) queue.push(queue.shift()!);
+    }
+    const remaining = (finish - t) / 1000;
+    // Near the end of the day, prefer the next video that still fits, so a
+    // program is not cut at midnight. If none fits, the next one is cut.
+    let idx = 0;
+    if (queue[0]!.duration > remaining) {
+      const fit = queue.findIndex((v) => v.duration <= remaining);
+      if (fit !== -1) idx = fit;
+    }
+    const [video] = queue.splice(idx, 1);
+    const end = Math.min(t + video!.duration * 1000, finish);
+    items.push({ video: video!, start: t, end });
+    t = end;
+  }
+  return items;
+}
+
+/**
+ * A channel's schedule over a catalog, with per-day caching. Platform
+ * independent: web, React Native and TV apps can all use it.
+ */
+export class ChannelSchedule {
+  private readonly cache = new Map<number, ScheduleItem[]>();
+  private readonly channel: ChannelConfig;
+  private readonly videos: Video[];
+
+  constructor(channel: ChannelConfig, videos: Video[]) {
+    this.channel = channel;
+    this.videos = videos;
+  }
+
+  day(day: number): ScheduleItem[] {
+    let items = this.cache.get(day);
+    if (!items) {
+      items = buildDaySchedule(this.channel, this.videos, day);
+      this.cache.set(day, items);
+      if (this.cache.size > 4) this.cache.delete(this.cache.keys().next().value!);
+    }
+    return items;
+  }
+
+  /** The slot on air at time `t` (epoch ms), or undefined if the channel is empty. */
+  itemAt(t: number): ScheduleItem | undefined {
+    const items = this.day(dayIndexAt(t));
+    let lo = 0;
+    let hi = items.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const it = items[mid]!;
+      if (t < it.start) hi = mid - 1;
+      else if (t >= it.end) lo = mid + 1;
+      else return it;
+    }
+    return undefined;
+  }
+
+  /** The `count` slots after the one on air at `t`, crossing into the next day if needed. */
+  upNext(t: number, count: number): ScheduleItem[] {
+    const out: ScheduleItem[] = [];
+    let cursor = this.itemAt(t)?.end ?? t;
+    while (out.length < count) {
+      const next = this.itemAt(cursor);
+      if (!next) break;
+      out.push(next);
+      cursor = next.end;
+    }
+    return out;
+  }
+
+  nowPlaying(t: number, upNextCount = 5): NowPlaying | undefined {
+    const item = this.itemAt(t);
+    if (!item) return undefined;
+    return { item, offset: (t - item.start) / 1000, upNext: this.upNext(t, upNextCount) };
+  }
+}

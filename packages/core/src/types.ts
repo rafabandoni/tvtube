@@ -1,0 +1,63 @@
+/** A single YouTube video in a channel's catalog. */
+export interface Video {
+  /** YouTube video id. */
+  id: string;
+  title: string;
+  /** Duration in seconds. */
+  duration: number;
+  /**
+   * Approximate publish date (ISO 8601). YouTube's channel listing only exposes
+   * relative ages ("há 3 meses"), so this is an estimate good to ~a week.
+   */
+  publishedAt: string;
+}
+
+/** Catalog file served at /catalog/<channelId>.json. */
+export interface Catalog {
+  channelId: string;
+  youtubeChannelId: string;
+  /** ISO timestamp of when the catalog was fetched. */
+  fetchedAt: string;
+  /** Newest first. */
+  videos: Video[];
+}
+
+/** Static description of a TV channel. */
+export interface ChannelConfig {
+  /** Our own slug, used in URLs and file names. */
+  id: string;
+  name: string;
+  /** Channel number shown in the UI, like on a TV. */
+  number: number;
+  /** YouTube handle, e.g. "@manualdomundo". */
+  youtubeHandle: string;
+  /**
+   * Recency bias: a video this many days older than another has half its
+   * chance of being picked.
+   */
+  halfLifeDays: number;
+  /** Minimum relative weight so even the oldest videos still show up. */
+  minWeight: number;
+  /** Videos shorter than this (seconds) are left out. */
+  minDuration: number;
+  /** Videos longer than this (seconds) are left out (long lives, etc.). */
+  maxDuration: number;
+}
+
+/** One programmed slot in the schedule. */
+export interface ScheduleItem {
+  video: Video;
+  /** Epoch ms when this slot starts. */
+  start: number;
+  /** Epoch ms when this slot ends (may be cut at the day boundary). */
+  end: number;
+}
+
+/** What is on air at a given instant. */
+export interface NowPlaying {
+  item: ScheduleItem;
+  /** Seconds into the video that should be playing right now. */
+  offset: number;
+  /** Following slots, for an "a seguir" list. */
+  upNext: ScheduleItem[];
+}
