@@ -42,6 +42,11 @@ e comandos em [README.md](README.md).
   `YOUTUBE_API_KEY` no `.env` (nunca commitar a chave; em Actions, Secret
   `YOUTUBE_API_KEY`). Sem o Secret, o deploy diário só gera a grade com o
   catálogo que já existe. A chave já existe (no `.env` do usuário e no Secret).
+- Busca **diária** só adiciona vídeos novos (~3 unidades por canal); a
+  **completa** (todo o canal, tira apagados/privados) roda uma vez por semana
+  por canal, espalhada pelo número do canal (`packages/core/src/catalog.ts`).
+  Um vídeo apagado pode ficar até 7 dias na grade; o player mostra "fora do
+  ar" no horário dele.
 - Os catálogos atuais são **sementes** (~25 vídeos mais recentes de cada
   canal), tiradas da página pública do canal.
 - **Não** use a API interna do YouTube (`youtubei/v1`, chave extraída da

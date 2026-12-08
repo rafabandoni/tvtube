@@ -18,6 +18,11 @@ export interface Catalog {
   youtubeChannelId: string;
   /** ISO timestamp of when the catalog was fetched. */
   fetchedAt: string;
+  /**
+   * ISO timestamp of the last full fetch (every upload re-checked). Daily
+   * fetches in between only add new uploads. Missing on older catalogs.
+   */
+  fullFetchedAt?: string;
   /** Newest first. */
   videos: Video[];
 }

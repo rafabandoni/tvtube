@@ -73,8 +73,16 @@ recentes** de cada canal. Para puxar os canais inteiros:
 3. `npm run catalog`
 
 O script ignora vídeos sem permissão de embed, privados, lives e bloqueados
-no Brasil. Custa ~2 unidades de cota a cada 50 vídeos (cota diária grátis:
-10.000).
+no Brasil. Há dois modos (regras em `packages/core/src/catalog.ts`):
+
+- **Diário:** busca só os vídeos novos (até achar um que já está no
+  catálogo) e soma ao catálogo. ~3 unidades de cota por canal.
+- **Completo:** revê todos os vídeos do canal e tira os apagados, privados ou
+  sem embed. ~2 unidades a cada 50 vídeos. Roda uma vez por semana por canal
+  (cada canal num dia da semana, pelo número), quando o canal ainda não tem
+  catálogo, ou à mão com `npm run catalog -- --completo [id-do-canal]`.
+
+A cota diária grátis é de 10.000 unidades; o script mostra quanto gastou.
 
 ## CI e deploy (GitHub Actions)
 
