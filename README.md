@@ -23,6 +23,10 @@ Canais:
 - **Grade estável.** Vídeos publicados durante o dia só entram no dia
   seguinte, e cada vídeo tem sua própria semente: atualizar o catálogo não
   muda o que está no ar.
+- **Sem lista de programação.** Como na TV, o espectador não escolhe o que
+  vê: só aparece o vídeo atual (com o tempo que falta) e, nos últimos 15
+  segundos, um aviso "A seguir" no canto inferior direito com o próximo título
+  (`COMING_UP_MS` em `packages/core/src/schedule.ts`).
 - **00:00 às 23:59, sem cortar vídeo.** Perto da meia-noite entra o próximo
   vídeo que ainda cabe; se nenhum couber, repete um curto já exibido no dia; o
   que sobrar (segundos ou poucos minutos) vira um **intervalo** com barras de
@@ -103,7 +107,7 @@ Para testar localmente como no Pages: `npm run build` com
 
 ## Atalhos
 
-`M` som · `C` legendas · `S` configurações · `G` programação · `L` canais ·
+`M` som · `C` legendas · `S` configurações · `L` canais ·
 `F` tela cheia · `1`–`9` vai direto ao canal · `↑/↓` ou `Channel+/−` troca de
 canal · `Enter` ativa o som. No celular, deslize para cima/baixo para zapear.
 

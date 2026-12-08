@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CHANNELS, clampVolume, getChannelByNumber, stepVolume, type ChannelConfig } from "@tvtube/core";
 import { useSchedules } from "./lib/schedules";
 import { TvPlayer, type Signal } from "./components/TvPlayer";
@@ -64,10 +64,11 @@ export function App() {
     return () => window.clearInterval(id);
   }, [clock]);
 
-  const np = schedule?.nowPlaying(now, 3);
+  const np = schedule?.nowPlaying(now, 0);
   // End-of-day station break: known from the schedule, no need to wait for the player.
   const onBreak = !!np && !np.item.video;
-  const guide = useMemo(() => schedule?.upNext(now, 20) ?? [], [schedule, np?.item.start]);
+  // No full lineup on screen: only the next title, in the last seconds of the current one.
+  const comingUp = schedule?.comingUp(now);
 
   // Show the info bar for a few seconds whenever a new program starts.
   const currentStart = np?.item.start;
@@ -120,7 +121,6 @@ export function App() {
       else if (k === "+" || k === "=") muted ? unmute() : changeVolume(stepVolume(volume, 1));
       else if (k === "-" || k === "_") updateSettings((s) => ({ ...s, volume: stepVolume(s.volume, -1) }));
       else if (k === "f") fullscreen();
-      else if (k === "g") setPanel((o) => (o === "guide" ? null : "guide"));
       else if (k === "s") setPanel((o) => (o === "settings" ? null : "settings"));
       else if (k === "c") toggleCaptions();
       else if (k === "l") setPanel((o) => (o === "channels" ? null : "channels"));
@@ -194,7 +194,7 @@ export function App() {
         np={np}
         infoVisible={infoVisible}
         panel={panel}
-        guide={guide}
+        comingUp={onAd ? undefined : comingUp}
         channels={<ChannelsPanel current={channel} schedules={schedules} now={now} onTune={tune} />}
         onZap={zap}
         settings={

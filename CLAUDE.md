@@ -31,6 +31,9 @@ e comandos em [README.md](README.md).
 - **`packages/core` não pode depender de DOM nem de React:** ele será
   reutilizado em React Native e apps de TV. Lógica de canal, grade e
   preferências vai lá; o que é de navegador fica em `apps/web`.
+- **Sem lista de programação na tela:** o espectador não pode ver os próximos
+  vídeos (escolheria um e iria para o YouTube). Só o atual e, nos últimos 15 s,
+  o próximo (`schedule.comingUp`). Não reintroduza guia/lista de "a seguir".
 - **Um único player do YouTube** por visita (`TvPlayer.tsx`); zapear só troca
   a grade.
 - Canais ficam em `packages/core/src/channels.ts`; catálogos em

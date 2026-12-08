@@ -1,8 +1,8 @@
-import type { CSSProperties, ReactNode } from "react";
-import { slotTitle, type ChannelConfig, type NowPlaying } from "@tvtube/core";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { slotTitle, type ChannelConfig, type NowPlaying, type ScheduleItem } from "@tvtube/core";
 import { formatClock, formatDuration } from "../lib/format";
 
-export type Panel = "guide" | "settings" | "channels" | null;
+export type Panel = "settings" | "channels" | null;
 
 interface Props {
   channel: ChannelConfig;
@@ -10,7 +10,8 @@ interface Props {
   np: NowPlaying | undefined;
   infoVisible: boolean;
   panel: Panel;
-  guide: NowPlaying["upNext"];
+  /** The program starting next, only in the last seconds of the current one. */
+  comingUp: ScheduleItem | undefined;
   /** Content of the settings panel. */
   settings: ReactNode;
   /** Content of the channel list panel. */
@@ -32,9 +33,24 @@ export function Overlay(p: Props) {
   const { channel, np, now } = p;
   const item = np?.item;
   const progress = item ? Math.min(1, (now - item.start) / (item.end - item.start)) : 0;
+  // The "coming up" card sits just above the info bar when it is showing.
+  const infobarRef = useRef<HTMLDivElement>(null);
+  const [infobarHeight, setInfobarHeight] = useState(0);
+  useEffect(() => {
+    const el = infobarRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setInfobarHeight(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // Keep the last title while the card fades out.
+  const [teaser, setTeaser] = useState(p.comingUp);
+  useEffect(() => {
+    if (p.comingUp) setTeaser(p.comingUp);
+  }, [p.comingUp]);
 
   return (
-    <div className="overlay">
+    <div className="overlay" style={{ "--infobar-h": `${infobarHeight}px` } as CSSProperties}>
       <button className="bug" onClick={() => p.onPanel(p.panel === "channels" ? null : "channels")} title="Canais (L)">
         <span className="bug-number">{channel.number}</span>
         <span className="bug-name">{channel.name}</span>
@@ -49,7 +65,16 @@ export function Overlay(p: Props) {
         </button>
       )}
 
-      <div className={`infobar ${p.infoVisible ? "is-visible" : ""}`}>
+      <div
+        className={`coming-up ${p.comingUp ? "is-visible" : ""} ${p.infoVisible ? "is-raised" : ""}`}
+        aria-hidden={!p.comingUp}
+        aria-live="polite"
+      >
+        <div className="now-label">A seguir</div>
+        <div className="coming-up-title">{teaser ? slotTitle(teaser) : ""}</div>
+      </div>
+
+      <div ref={infobarRef} className={`infobar ${p.infoVisible ? "is-visible" : ""}`}>
         {item && (
           <div className="now">
             <div className="now-label">Agora</div>
@@ -72,18 +97,6 @@ export function Overlay(p: Props) {
                 </>
               )}
             </div>
-          </div>
-        )}
-        {np && np.upNext.length > 0 && (
-          <div className="next">
-            <div className="now-label">A seguir</div>
-            <ol>
-              {np.upNext.slice(0, 3).map((n) => (
-                <li key={n.start}>
-                  <time>{formatClock(n.start)}</time> {slotTitle(n)}
-                </li>
-              ))}
-            </ol>
           </div>
         )}
         <div className="controls">
@@ -120,9 +133,6 @@ export function Overlay(p: Props) {
           <button onClick={p.onToggleCaptions} title="Legendas (C)" aria-pressed={p.captionsOn}>
             <CaptionsIcon on={p.captionsOn} />
           </button>
-          <button onClick={() => p.onPanel(p.panel === "guide" ? null : "guide")} title="Programação (G)">
-            <GuideIcon />
-          </button>
           <button onClick={() => p.onPanel(p.panel === "settings" ? null : "settings")} title="Configurações (S)">
             <GearIcon />
           </button>
@@ -152,28 +162,6 @@ export function Overlay(p: Props) {
         {p.settings}
       </aside>
 
-      <aside className={`panel guide ${p.panel === "guide" ? "is-open" : ""}`} aria-hidden={p.panel !== "guide"}>
-        <header>
-          <h2>Programação</h2>
-          <button onClick={() => p.onPanel(null)} aria-label="Fechar">
-            ✕
-          </button>
-        </header>
-        <ol>
-          {item && (
-            <li className="is-now">
-              <time>{formatClock(item.start)}</time>
-              <span>{slotTitle(item)}</span>
-            </li>
-          )}
-          {p.guide.map((n) => (
-            <li key={n.start}>
-              <time>{formatClock(n.start)}</time>
-              <span>{slotTitle(n)}</span>
-            </li>
-          ))}
-        </ol>
-      </aside>
     </div>
   );
 }
@@ -224,14 +212,6 @@ function GearIcon() {
         strokeWidth="2"
         strokeLinecap="round"
       />
-    </svg>
-  );
-}
-
-function GuideIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
-      <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }

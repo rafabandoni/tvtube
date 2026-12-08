@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CHANNELS } from "./channels.ts";
-import { ChannelSchedule, DAY_MS, buildDayGrade, buildDaySchedule, dayIndexAt, dayKey, dayStart } from "./schedule.ts";
+import { COMING_UP_MS, ChannelSchedule, DAY_MS, buildDayGrade, buildDaySchedule, dayIndexAt, dayKey, dayStart } from "./schedule.ts";
 import type { Video } from "./types.ts";
 
 const channel = CHANNELS[0]!;
@@ -67,6 +67,19 @@ test("nowPlaying gives offset and up next across midnight", () => {
   assert.ok(now.offset >= 0);
   assert.equal(now.upNext.length, 3);
   assert.equal(now.upNext[0]!.start, now.item.end);
+});
+
+test("the next program is only announced in the last seconds of the current one", () => {
+  const s = new ChannelSchedule(channel, makeCatalog(300));
+  const item = s.itemAt(base)!;
+  const next = s.itemAt(item.end)!;
+  assert.equal(s.comingUp(item.start), undefined);
+  assert.equal(s.comingUp(item.end - COMING_UP_MS - 1), undefined);
+  assert.deepEqual(s.comingUp(item.end - COMING_UP_MS), next);
+  assert.deepEqual(s.comingUp(item.end - 1), next);
+  // Across midnight too: the last slot of the day announces tomorrow's first.
+  const last = s.day(dayIndexAt(base)).at(-1)!;
+  assert.equal(s.comingUp(last.end - 1_000)!.start, dayStart(dayIndexAt(base) + 1));
 });
 
 test("no video is cut at midnight; only a short break may close the day", () => {
