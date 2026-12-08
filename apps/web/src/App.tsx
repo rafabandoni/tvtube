@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CHANNELS, getChannelByNumber, type ChannelConfig } from "@tvtube/core";
+import { CHANNELS, clampVolume, getChannelByNumber, stepVolume, type ChannelConfig } from "@tvtube/core";
 import { useSchedules } from "./lib/schedules";
 import { TvPlayer, type Signal } from "./components/TvPlayer";
 import { Static } from "./components/Static";
@@ -13,6 +13,8 @@ import type { CaptionLanguage } from "./lib/youtube";
 const INFO_MS = 4000;
 /** Minimum vertical swipe (px) that changes channel on touch screens. */
 const SWIPE_PX = 70;
+/** Volume used when the sound is turned on while the volume is at 0. */
+const UNMUTE_VOLUME = 50;
 
 function channelFromUrl(): ChannelConfig {
   // BASE_URL is "/" locally and "/tvtube/" on GitHub Pages.
@@ -75,8 +77,21 @@ export function App() {
 
   const poke = useCallback(() => setInfoUntil(Date.now() + INFO_MS), []);
 
-  const unmute = useCallback(() => setMuted(false), []);
-  const toggleMute = useCallback(() => setMuted((m) => !m), []);
+  const volume = settings.volume;
+  // Turning the sound on at volume 0 would still be silent: bring it back up.
+  const unmute = useCallback(() => {
+    setMuted(false);
+    updateSettings((s) => (s.volume > 0 ? s : { ...s, volume: UNMUTE_VOLUME }));
+  }, [updateSettings]);
+  const toggleMute = useCallback(() => (muted || volume === 0 ? unmute() : setMuted(true)), [muted, volume, unmute]);
+  // Moving the volume is a user gesture, so it may also turn the sound on.
+  const changeVolume = useCallback(
+    (v: number) => {
+      updateSettings((s) => ({ ...s, volume: clampVolume(v) }));
+      if (v > 0) setMuted(false);
+    },
+    [updateSettings],
+  );
   const fullscreen = useCallback(() => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.();
@@ -101,6 +116,9 @@ export function App() {
       poke();
       const k = e.key.toLowerCase();
       if (k === "m") toggleMute();
+      // Like a TV remote: volume up while muted turns the sound back on.
+      else if (k === "+" || k === "=") muted ? unmute() : changeVolume(stepVolume(volume, 1));
+      else if (k === "-" || k === "_") updateSettings((s) => ({ ...s, volume: stepVolume(s.volume, -1) }));
       else if (k === "f") fullscreen();
       else if (k === "g") setPanel((o) => (o === "guide" ? null : "guide"));
       else if (k === "s") setPanel((o) => (o === "settings" ? null : "settings"));
@@ -117,7 +135,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [poke, toggleMute, toggleCaptions, fullscreen, zap, tune, unmute, muted, panel]);
+  }, [poke, toggleMute, changeVolume, updateSettings, toggleCaptions, fullscreen, zap, tune, unmute, muted, volume, panel]);
 
   // A YouTube ad is on screen: it must stay visible and its "skip" button
   // clickable, so no static and no info bar over it.
@@ -162,6 +180,7 @@ export function App() {
         schedule={schedule}
         clock={clock}
         muted={muted}
+        volume={volume}
         captions={settings.captions}
         language={channel.language}
         onSignal={setSignal}
@@ -187,9 +206,11 @@ export function App() {
           />
         }
         muted={muted}
+        volume={volume}
         captionsOn={captionsOn}
         onUnmute={unmute}
         onToggleMute={toggleMute}
+        onVolume={changeVolume}
         onToggleCaptions={toggleCaptions}
         onPanel={setPanel}
         onFullscreen={fullscreen}

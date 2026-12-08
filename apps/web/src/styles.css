@@ -122,6 +122,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .controls button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .controls button:hover, .controls button:focus-visible { background: rgba(255, 255, 255, 0.2); outline: none; }
 
+/* ---------- volume ---------- */
+.volume { display: flex; align-items: center; gap: 4px; }
+.volume input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 96px; height: 44px; margin: 0 6px 0 2px;
+  background: transparent; cursor: pointer;
+}
+.volume input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--level), rgba(255, 255, 255, 0.25) var(--level));
+}
+.volume input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
+.volume input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.volume input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px;
+  border-radius: 50%; background: #fff; border: 0;
+}
+.volume input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.volume input[type="range"]:focus-visible { outline: none; }
+.volume input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.5); }
+.volume input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.5); }
+
 /* ---------- side panels (guide, settings) ---------- */
 .panel {
   position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 92vw);
@@ -196,4 +217,6 @@ kbd { padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255
   .controls .zap .zap-number { width: 38px; }
   /* Fullscreen API is not available for pages on iPhone; the player fills the screen anyway. */
   .controls .fullscreen { display: none; }
+  /* No room on phones, and the phone's own volume buttons do the job. */
+  .volume input[type="range"] { display: none; }
 }
