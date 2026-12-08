@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CHANNELS, getChannelByNumber, type ChannelConfig } from "@tvtube/core";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CHANNELS, clampVolume, getChannelByNumber, stepVolume, type ChannelConfig } from "@tvtube/core";
 import { useSchedules } from "./lib/schedules";
 import { TvPlayer, type Signal } from "./components/TvPlayer";
 import { Static } from "./components/Static";
@@ -7,28 +7,35 @@ import { Interlude } from "./components/Interlude";
 import { Overlay, type Panel } from "./components/Overlay";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { ChannelsPanel } from "./components/ChannelsPanel";
+import { Home } from "./components/Home";
 import { useViewerSettings } from "./lib/settings";
 import type { CaptionLanguage } from "./lib/youtube";
 
 const INFO_MS = 4000;
 /** Minimum vertical swipe (px) that changes channel on touch screens. */
 const SWIPE_PX = 70;
+/** Volume used when the sound is turned on while the volume is at 0. */
+const UNMUTE_VOLUME = 50;
 
-function channelFromUrl(): ChannelConfig {
+/** Channel named in the URL, or null for the start screen. */
+function channelFromUrl(): ChannelConfig | null {
   // BASE_URL is "/" locally and "/tvtube/" on GitHub Pages.
   const slug = window.location.pathname.slice(import.meta.env.BASE_URL.length).replace(/^\/+|\/+$/g, "");
-  return CHANNELS.find((c) => c.id === slug) ?? CHANNELS[0]!;
+  return CHANNELS.find((c) => c.id === slug) ?? null;
 }
 
 export function App() {
-  const [channel, setChannel] = useState(channelFromUrl);
+  // The site opens on the start screen; a link to a channel goes straight to it.
+  const [channel, setChannel] = useState(() => channelFromUrl() ?? CHANNELS[0]!);
+  const [home, setHome] = useState(() => channelFromUrl() === null);
   const clockOffset = useRef(0);
   const clock = useCallback(() => Date.now() + clockOffset.current, []);
   const onClockOffset = useCallback((off: number) => (clockOffset.current = off), []);
   // Grades and catalogs are small static files: load every channel up front
   // so zapping and the channel list are instant.
   const { schedules, errors } = useSchedules(clock, onClockOffset);
-  const schedule = schedules.get(channel.id) ?? null;
+  // On the start screen the player waits, stopped, with no schedule.
+  const schedule = home ? null : (schedules.get(channel.id) ?? null);
   const error = errors.has(channel.id);
 
   const [now, setNow] = useState(clock);
@@ -54,18 +61,31 @@ export function App() {
   );
 
   useEffect(() => {
-    document.title = `${channel.number} · ${channel.name} — TVTube`;
-  }, [channel]);
+    document.title = home ? "TVTube" : `${channel.number} · ${channel.name} — TVTube`;
+  }, [channel, home]);
+
+  // Browser back/forward moves between the start screen and a channel.
+  useEffect(() => {
+    const onPop = () => {
+      const c = channelFromUrl();
+      if (c) setChannel(c);
+      setHome(!c);
+      setPanel(null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(clock()), 1000);
     return () => window.clearInterval(id);
   }, [clock]);
 
-  const np = schedule?.nowPlaying(now, 3);
+  const np = schedule?.nowPlaying(now, 0);
   // End-of-day station break: known from the schedule, no need to wait for the player.
   const onBreak = !!np && !np.item.video;
-  const guide = useMemo(() => schedule?.upNext(now, 20) ?? [], [schedule, np?.item.start]);
+  // No full lineup on screen: only the next title, in the last seconds of the current one.
+  const comingUp = schedule?.comingUp(now);
 
   // Show the info bar for a few seconds whenever a new program starts.
   const currentStart = np?.item.start;
@@ -75,8 +95,21 @@ export function App() {
 
   const poke = useCallback(() => setInfoUntil(Date.now() + INFO_MS), []);
 
-  const unmute = useCallback(() => setMuted(false), []);
-  const toggleMute = useCallback(() => setMuted((m) => !m), []);
+  const volume = settings.volume;
+  // Turning the sound on at volume 0 would still be silent: bring it back up.
+  const unmute = useCallback(() => {
+    setMuted(false);
+    updateSettings((s) => (s.volume > 0 ? s : { ...s, volume: UNMUTE_VOLUME }));
+  }, [updateSettings]);
+  const toggleMute = useCallback(() => (muted || volume === 0 ? unmute() : setMuted(true)), [muted, volume, unmute]);
+  // Moving the volume is a user gesture, so it may also turn the sound on.
+  const changeVolume = useCallback(
+    (v: number) => {
+      updateSettings((s) => ({ ...s, volume: clampVolume(v) }));
+      if (v > 0) setMuted(false);
+    },
+    [updateSettings],
+  );
   const fullscreen = useCallback(() => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.();
@@ -93,16 +126,40 @@ export function App() {
     },
     [channel, tune],
   );
+  // Picking a channel on the start screen is a tap/click, so the sound can go on.
+  const pick = useCallback(
+    (next: ChannelConfig) => {
+      window.history.pushState(null, "", `${import.meta.env.BASE_URL}${next.id}`);
+      setChannel(next);
+      setHome(false);
+      setInfoUntil(Date.now() + INFO_MS);
+      unmute();
+    },
+    [unmute],
+  );
+  const goHome = useCallback(() => {
+    window.history.pushState(null, "", import.meta.env.BASE_URL);
+    setPanel(null);
+    setHome(true);
+  }, []);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   // Keyboard works with TV remotes too (arrows, Enter, channel up/down).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (home) {
+        // Start screen: number keys pick a channel; the rest is plain page navigation.
+        const c = /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey ? getChannelByNumber(Number(e.key)) : undefined;
+        if (c) pick(c);
+        return;
+      }
       poke();
       const k = e.key.toLowerCase();
       if (k === "m") toggleMute();
+      // Like a TV remote: volume up while muted turns the sound back on.
+      else if (k === "+" || k === "=") muted ? unmute() : changeVolume(stepVolume(volume, 1));
+      else if (k === "-" || k === "_") updateSettings((s) => ({ ...s, volume: stepVolume(s.volume, -1) }));
       else if (k === "f") fullscreen();
-      else if (k === "g") setPanel((o) => (o === "guide" ? null : "guide"));
       else if (k === "s") setPanel((o) => (o === "settings" ? null : "settings"));
       else if (k === "c") toggleCaptions();
       else if (k === "l") setPanel((o) => (o === "channels" ? null : "channels"));
@@ -117,7 +174,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [poke, toggleMute, toggleCaptions, fullscreen, zap, tune, unmute, muted, panel]);
+  }, [poke, toggleMute, changeVolume, updateSettings, toggleCaptions, fullscreen, zap, tune, unmute, muted, volume, panel, home, pick]);
 
   // A YouTube ad is on screen: it must stay visible and its "skip" button
   // clickable, so no static and no info bar over it.
@@ -133,7 +190,7 @@ export function App() {
 
   return (
     <div
-      className={`tv ${infoVisible ? "" : "is-idle"} ${onAd ? "is-ad" : ""}`}
+      className={`tv ${infoVisible || home ? "" : "is-idle"} ${onAd ? "is-ad" : ""}`}
       onMouseMove={poke}
       onTouchStart={(e) => {
         poke();
@@ -162,38 +219,48 @@ export function App() {
         schedule={schedule}
         clock={clock}
         muted={muted}
+        volume={volume}
         captions={settings.captions}
         language={channel.language}
         onSignal={setSignal}
         onTranslationLanguages={onTranslationLanguages}
       />
-      <Static visible={!onBreak && !onAd &&(signal !== "on" || !schedule)} label={staticLabel} />
-      <Interlude visible={onBreak} channel={channel} now={now} until={onBreak ? np.item.end : undefined} />
-      <Overlay
-        channel={channel}
-        now={now}
-        np={np}
-        infoVisible={infoVisible}
-        panel={panel}
-        guide={guide}
-        channels={<ChannelsPanel current={channel} schedules={schedules} now={now} onTune={tune} />}
-        onZap={zap}
-        settings={
-          <SettingsPanel
-            settings={settings}
-            sourceLanguageName={languageName(channel.language)}
-            translationLanguages={translationLanguages}
-            onChange={updateSettings}
+      {home ? (
+        <Home schedules={schedules} errors={errors} now={now} onPick={pick} />
+      ) : (
+        <>
+          <Static visible={!onBreak && !onAd && (signal !== "on" || !schedule)} label={staticLabel} />
+          <Interlude visible={onBreak} channel={channel} now={now} until={onBreak ? np.item.end : undefined} />
+          <Overlay
+            channel={channel}
+            now={now}
+            np={np}
+            infoVisible={infoVisible}
+            panel={panel}
+            comingUp={onAd ? undefined : comingUp}
+            channels={<ChannelsPanel current={channel} schedules={schedules} now={now} onTune={tune} />}
+            onZap={zap}
+            settings={
+              <SettingsPanel
+                settings={settings}
+                sourceLanguageName={languageName(channel.language)}
+                translationLanguages={translationLanguages}
+                onChange={updateSettings}
+              />
+            }
+            muted={muted}
+            volume={volume}
+            captionsOn={captionsOn}
+            onUnmute={unmute}
+            onToggleMute={toggleMute}
+            onVolume={changeVolume}
+            onToggleCaptions={toggleCaptions}
+            onPanel={setPanel}
+            onFullscreen={fullscreen}
+            onHome={goHome}
           />
-        }
-        muted={muted}
-        captionsOn={captionsOn}
-        onUnmute={unmute}
-        onToggleMute={toggleMute}
-        onToggleCaptions={toggleCaptions}
-        onPanel={setPanel}
-        onFullscreen={fullscreen}
-      />
+        </>
+      )}
     </div>
   );
 }

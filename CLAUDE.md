@@ -31,6 +31,9 @@ e comandos em [README.md](README.md).
 - **`packages/core` não pode depender de DOM nem de React:** ele será
   reutilizado em React Native e apps de TV. Lógica de canal, grade e
   preferências vai lá; o que é de navegador fica em `apps/web`.
+- **Sem lista de programação na tela:** o espectador não pode ver os próximos
+  vídeos (escolheria um e iria para o YouTube). Só o atual e, nos últimos 15 s,
+  o próximo (`schedule.comingUp`). Não reintroduza guia/lista de "a seguir".
 - **Um único player do YouTube** por visita (`TvPlayer.tsx`); zapear só troca
   a grade.
 - Canais ficam em `packages/core/src/channels.ts`; catálogos em
@@ -42,6 +45,15 @@ e comandos em [README.md](README.md).
   `YOUTUBE_API_KEY` no `.env` (nunca commitar a chave; em Actions, Secret
   `YOUTUBE_API_KEY`). Sem o Secret, o deploy diário só gera a grade com o
   catálogo que já existe. A chave já existe (no `.env` do usuário e no Secret).
+- Busca **diária** só adiciona vídeos novos (~3 unidades por canal); a
+  **completa** (todo o canal, tira apagados/privados) roda uma vez por semana
+  por canal, espalhada pelo número do canal (`packages/core/src/catalog.ts`).
+  Um vídeo apagado pode ficar até 7 dias na grade; o player mostra "fora do
+  ar" no horário dele.
+- Só entram vídeos **horizontais**: Shorts e vídeos verticais/quadrados
+  ficam de fora (`isLandscape`, pelo tamanho do player que a API devolve com
+  `part=player&maxHeight`). Mudou uma regra de quais vídeos entram? Suba
+  `CATALOG_RULES_VERSION`: catálogos antigos ganham busca completa na hora.
 - Os catálogos atuais são **sementes** (~25 vídeos mais recentes de cada
   canal), tiradas da página pública do canal.
 - **Não** use a API interna do YouTube (`youtubei/v1`, chave extraída da

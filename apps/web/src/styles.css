@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- info bar ---------- */
 .infobar {
   position: absolute; left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 32px; align-items: end;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: end;
   padding: 80px max(28px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
   background: linear-gradient(to top, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.6) 60%, transparent);
   opacity: 0; transform: translateY(12px); pointer-events: none;
@@ -111,9 +111,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bar > div { height: 100%; background: var(--accent); transition: width 1s linear; }
 .now-meta { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .now-meta a { color: inherit; }
-.next ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
-.next li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #d4d4d8; }
-.next time, .guide time { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 700; margin-right: 8px; }
 .controls { display: flex; gap: 8px; }
 .controls button {
   width: 44px; height: 44px; display: grid; place-items: center;
@@ -122,7 +119,46 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .controls button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .controls button:hover, .controls button:focus-visible { background: rgba(255, 255, 255, 0.2); outline: none; }
 
-/* ---------- side panels (guide, settings) ---------- */
+/* ---------- volume ---------- */
+.volume { display: flex; align-items: center; gap: 4px; }
+.volume input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 96px; height: 44px; margin: 0 6px 0 2px;
+  background: transparent; cursor: pointer;
+}
+.volume input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--level), rgba(255, 255, 255, 0.25) var(--level));
+}
+.volume input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
+.volume input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.volume input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px;
+  border-radius: 50%; background: #fff; border: 0;
+}
+.volume input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.volume input[type="range"]:focus-visible { outline: none; }
+.volume input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.5); }
+.volume input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.5); }
+
+/* ---------- coming up: next title, only in the last seconds of a program ---------- */
+.coming-up {
+  position: absolute; right: max(28px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom));
+  width: min(360px, calc(100vw - 56px)); padding: 12px 16px;
+  border-left: 4px solid var(--accent); border-radius: 10px;
+  background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  opacity: 0; transform: translateX(24px); pointer-events: none;
+  transition: opacity 0.4s, transform 0.4s, bottom 0.35s;
+}
+.coming-up.is-visible { opacity: 1; transform: none; }
+/* Above the info bar's controls (its top padding is just the fade-in gradient). */
+.coming-up.is-raised { bottom: calc(var(--infobar-h) - 56px); }
+.coming-up .now-label { margin-bottom: 4px; }
+.coming-up-title {
+  font-size: clamp(14px, 1.5vw, 17px); font-weight: 700; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* ---------- side panels (channels, settings) ---------- */
 .panel {
   position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 92vw);
   background: var(--panel); backdrop-filter: blur(14px);
@@ -133,14 +169,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .panel header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px 8px; }
 .panel h2 { margin: 0; font-size: 20px; }
 .panel header button { background: none; border: 0; font-size: 20px; }
-.guide ol { list-style: none; margin: 0; padding: 8px 24px 24px; overflow-y: auto; }
-.guide li { display: flex; gap: 4px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-size: 14px; line-height: 1.35; }
-.guide li.is-now { color: #fff; font-weight: 700; }
-.guide li.is-now::after { content: "AGORA"; margin-left: auto; padding-left: 8px; color: var(--live); font-size: 11px; letter-spacing: 0.1em; }
-
 @media (max-width: 760px) {
   .infobar { grid-template-columns: 1fr auto; gap: 16px; padding-top: 60px; }
-  .next { display: none; }
+  .coming-up { right: 16px; width: min(320px, calc(100vw - 32px)); padding: 10px 14px; }
+  .coming-up.is-raised { bottom: calc(var(--infobar-h) - 44px); }
 }
 
 /* ---------- settings ---------- */
@@ -196,4 +228,57 @@ kbd { padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255
   .controls .zap .zap-number { width: 38px; }
   /* Fullscreen API is not available for pages on iPhone; the player fills the screen anyway. */
   .controls .fullscreen { display: none; }
+  /* No room on phones, and the phone's own volume buttons do the job. */
+  .volume input[type="range"] { display: none; }
 }
+
+/* ---------- start screen ---------- */
+.home {
+  position: absolute; inset: 0; z-index: 5; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: radial-gradient(ellipse at top, #1c1a10, #000 70%);
+  user-select: text;
+}
+.home-inner {
+  max-width: 880px; margin: 0 auto;
+  padding: max(32px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  display: grid; gap: 32px;
+}
+.home-header { display: flex; align-items: center; gap: 16px; }
+.home-header h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); letter-spacing: -0.02em; }
+.home-header p { margin: 4px 0 0; color: #d4d4d8; font-size: clamp(15px, 1.8vw, 18px); }
+.home h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.home-channels {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.home-channels button {
+  width: 100%; height: 100%; display: flex; gap: 14px; align-items: center; text-align: left;
+  padding: 14px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05);
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+.home-channels button:hover, .home-channels button:focus-visible {
+  background: rgba(255, 204, 0, 0.1); border-color: var(--accent); outline: none; transform: translateY(-2px);
+}
+.home-channels .channel-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.home-channels .live { font-size: 10px; flex: none; }
+/* Room for the whole title: two lines instead of one. */
+.home-channels .channel-now {
+  white-space: normal; line-height: 1.3; min-height: 2.6em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.home-about { display: grid; gap: 14px; line-height: 1.5; }
+.home-about h2 { margin-bottom: 0; }
+.home-about ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: #d4d4d8; }
+.home-about strong { color: var(--text); }
+.home-youtube {
+  margin: 0; padding: 14px 16px; border-radius: 12px;
+  border-left: 4px solid var(--live); background: rgba(255, 59, 59, 0.1); color: #e4e4e7;
+}
+
+/* "Back to start" button in the channel panel header. */
+.panel-actions { display: flex; align-items: center; gap: 8px; }
+.panel header .home-link {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 14px; font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: rgba(255, 255, 255, 0.06);
+}
+.panel header .home-link:hover, .panel header .home-link:focus-visible { background: rgba(255, 255, 255, 0.16); outline: none; }
