@@ -231,3 +231,54 @@ kbd { padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255
   /* No room on phones, and the phone's own volume buttons do the job. */
   .volume input[type="range"] { display: none; }
 }
+
+/* ---------- start screen ---------- */
+.home {
+  position: absolute; inset: 0; z-index: 5; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: radial-gradient(ellipse at top, #1c1a10, #000 70%);
+  user-select: text;
+}
+.home-inner {
+  max-width: 880px; margin: 0 auto;
+  padding: max(32px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  display: grid; gap: 32px;
+}
+.home-header { display: flex; align-items: center; gap: 16px; }
+.home-header h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); letter-spacing: -0.02em; }
+.home-header p { margin: 4px 0 0; color: #d4d4d8; font-size: clamp(15px, 1.8vw, 18px); }
+.home h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.home-channels {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.home-channels button {
+  width: 100%; height: 100%; display: flex; gap: 14px; align-items: center; text-align: left;
+  padding: 14px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05);
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+.home-channels button:hover, .home-channels button:focus-visible {
+  background: rgba(255, 204, 0, 0.1); border-color: var(--accent); outline: none; transform: translateY(-2px);
+}
+.home-channels .channel-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.home-channels .live { font-size: 10px; flex: none; }
+/* Room for the whole title: two lines instead of one. */
+.home-channels .channel-now {
+  white-space: normal; line-height: 1.3; min-height: 2.6em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.home-about { display: grid; gap: 14px; line-height: 1.5; }
+.home-about h2 { margin-bottom: 0; }
+.home-about ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: #d4d4d8; }
+.home-about strong { color: var(--text); }
+.home-youtube {
+  margin: 0; padding: 14px 16px; border-radius: 12px;
+  border-left: 4px solid var(--live); background: rgba(255, 59, 59, 0.1); color: #e4e4e7;
+}
+
+/* "Back to start" button in the channel panel header. */
+.panel-actions { display: flex; align-items: center; gap: 8px; }
+.panel header .home-link {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 14px; font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: rgba(255, 255, 255, 0.06);
+}
+.panel header .home-link:hover, .panel header .home-link:focus-visible { background: rgba(255, 255, 255, 0.16); outline: none; }
