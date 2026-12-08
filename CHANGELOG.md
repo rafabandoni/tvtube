@@ -3,6 +3,18 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.6.0] — 2026-12-07
+
+### Adicionado
+- **Tela inicial**: o site abre num menu com os canais, o que está no ar em cada um e como o TVTube funciona (os vídeos são só incorporados do YouTube). Escolher um canal já liga o som. Links diretos para um canal continuam funcionando, e o painel de canais ganhou o botão **Início**.
+- **Controle de volume**: deslizante ao lado do botão de som e atalhos `+`/`-`; o volume fica salvo. No celular valem os botões do aparelho.
+- **Aviso "A seguir"** nos últimos 15 segundos de cada programa, com o título do próximo vídeo.
+
+### Alterado
+- A lista de programação saiu da tela (painel, botão e tecla `G`): o espectador vê só o que está no ar e, no fim, o próximo.
+- **Catálogo incremental**: a busca diária só acrescenta vídeos novos (gasta muito menos cota da API); uma vez por semana cada canal faz a busca completa, que tira vídeos apagados ou privados.
+- **Só vídeos horizontais**: Shorts e vídeos verticais ou quadrados ficam fora do catálogo. Os catálogos atuais passam pela busca completa no próximo deploy diário para os shorts saírem.
+
 ## [0.5.1] — 2026-12-07
 
 ### Corrigido
