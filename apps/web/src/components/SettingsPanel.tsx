@@ -95,7 +95,7 @@ export function SettingsPanel({ settings, sourceLanguageName, translationLanguag
       )}
 
       <p className="hint shortcuts">
-        Atalhos: <kbd>C</kbd> legendas · <kbd>S</kbd> esta tela · <kbd>L</kbd> canais · <kbd>1</kbd>–<kbd>9</kbd> ou{" "}
+        Atalhos: <kbd>M</kbd> som · <kbd>+</kbd>/<kbd>−</kbd> volume · <kbd>C</kbd> legendas · <kbd>S</kbd> esta tela · <kbd>L</kbd> canais · <kbd>1</kbd>–<kbd>9</kbd> ou{" "}
         <kbd>↑</kbd>/<kbd>↓</kbd> trocar de canal
       </p>
     </div>

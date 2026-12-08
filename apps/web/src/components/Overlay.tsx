@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { slotTitle, type ChannelConfig, type NowPlaying } from "@tvtube/core";
 import { formatClock, formatDuration } from "../lib/format";
 
@@ -20,6 +20,9 @@ interface Props {
   captionsOn: boolean;
   onUnmute: () => void;
   onToggleMute: () => void;
+  /** 0 to 100. */
+  volume: number;
+  onVolume: (v: number) => void;
   onToggleCaptions: () => void;
   onPanel: (p: Panel) => void;
   onFullscreen: () => void;
@@ -95,9 +98,25 @@ export function Overlay(p: Props) {
               <ChevronIcon />
             </button>
           </div>
-          <button onClick={p.onToggleMute} title="Som (M)">
-            <SpeakerIcon muted={p.muted} />
-          </button>
+          <div className="volume" role="group" aria-label="Volume">
+            <button onClick={p.onToggleMute} title={p.muted ? "Ativar som (M)" : "Desativar som (M)"}>
+              <SpeakerIcon muted={p.muted || p.volume === 0} />
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={p.muted ? 0 : p.volume}
+              onChange={(e) => p.onVolume(Number(e.target.value))}
+              // Arrows here move the slider; don't let them also change channel.
+              onKeyDown={(e) => e.key.startsWith("Arrow") || e.key.startsWith("Page") ? e.stopPropagation() : undefined}
+              title="Volume (+ / −)"
+              aria-label="Volume"
+              aria-valuetext={p.muted ? "Sem som" : `${p.volume}%`}
+              style={{ "--level": `${p.muted ? 0 : p.volume}%` } as CSSProperties}
+            />
+          </div>
           <button onClick={p.onToggleCaptions} title="Legendas (C)" aria-pressed={p.captionsOn}>
             <CaptionsIcon on={p.captionsOn} />
           </button>

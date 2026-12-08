@@ -22,6 +22,8 @@ interface Props {
   /** Current time in epoch ms, already corrected for clock error. */
   clock: () => number;
   muted: boolean;
+  /** 0 to 100. */
+  volume: number;
   captions: ViewerSettings["captions"];
   /** Spoken language of the channel, used as the caption source track. */
   language: string;
@@ -48,7 +50,7 @@ const AD_MAX_MS = 4 * 60_000;
  * live, like real TV. One player lives for the whole visit; zapping only
  * swaps the schedule, which is much faster than recreating the embed.
  */
-export function TvPlayer({ schedule, clock, muted, captions, language, onSignal, onTranslationLanguages }: Props) {
+export function TvPlayer({ schedule, clock, muted, volume, captions, language, onSignal, onTranslationLanguages }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const failedRef = useRef<string | null>(null);
@@ -58,6 +60,7 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
   /** Runs one sync pass now; set once the player exists. */
   const syncRef = useRef<() => void>(() => {});
   const mutedRef = useRef(muted);
+  const volumeRef = useRef(volume);
   const onSignalRef = useRef(onSignal);
   onSignalRef.current = onSignal;
   const onLangsRef = useRef(onTranslationLanguages);
@@ -194,6 +197,7 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
             if (import.meta.env.DEV) Object.assign(window, {
                 __tv: { player: e.target, clock, get schedule() { return scheduleRef.current; } },
               });
+            e.target.setVolume(volumeRef.current);
             if (!mutedRef.current) e.target.unMute();
             sync();
           },
@@ -251,14 +255,13 @@ export function TvPlayer({ schedule, clock, muted, captions, language, onSignal,
 
   useEffect(() => {
     mutedRef.current = muted;
+    volumeRef.current = volume;
     const p = playerRef.current;
     if (!p || typeof p.unMute !== "function") return;
+    p.setVolume(volume);
     if (muted) p.mute();
-    else {
-      p.unMute();
-      p.setVolume(100);
-    }
-  }, [muted]);
+    else p.unMute();
+  }, [muted, volume]);
 
   useEffect(() => {
     const p = playerRef.current;
