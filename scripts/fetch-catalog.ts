@@ -2,16 +2,32 @@
  * Fetches a channel's videos with the YouTube Data API v3 and writes
  * apps/web/public/catalog/<channelId>.json.
  *
- *   npm run catalog                    # all channels
- *   npm run catalog -- manual-do-mundo # one channel
+ *   npm run catalog                                # all channels
+ *   npm run catalog -- manual-do-mundo             # one channel
+ *   npm run catalog -- --completo [manual-do-mundo] # force a full fetch
+ *
+ * Two modes (rules in packages/core/src/catalog.ts):
+ * - daily: lists only the newest uploads, until one already in the catalog,
+ *   and adds them. ~3 quota units per channel.
+ * - full: re-checks every upload, dropping deleted/private/non-embeddable
+ *   videos. ~2 units per 50 videos. Once a week per channel, and whenever a
+ *   channel has no catalog yet.
+ * The daily free quota is 10,000 units.
  *
  * Needs YOUTUBE_API_KEY in the environment or in a .env file at the repo root.
- * Cost: ~2 quota units per 50 videos (the daily free quota is 10,000).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHANNELS, type Catalog, type ChannelConfig, type Video } from "../packages/core/src/index.ts";
+import {
+  CHANNELS,
+  mergeVideos,
+  needsFullRefresh,
+  unseenUploads,
+  type Catalog,
+  type ChannelConfig,
+  type Video,
+} from "../packages/core/src/index.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = join(ROOT, "apps/web/public/catalog");
@@ -33,9 +49,12 @@ if (!KEY) {
   process.exit(1);
 }
 
+let quota = 0;
+
 async function api(path: string, params: Record<string, string>): Promise<any> {
   const url = `${API}/${path}?${new URLSearchParams({ ...params, key: KEY! })}`;
   const r = await fetch(url);
+  quota++; // channels, playlistItems and videos list calls cost 1 unit each
   if (!r.ok) throw new Error(`${path}: HTTP ${r.status} ${await r.text()}`);
   return r.json();
 }
@@ -48,28 +67,43 @@ function parseIsoDuration(s: string): number {
   return d! * 86400 + h! * 3600 + min! * 60 + sec!;
 }
 
-async function updateChannel(channel: ChannelConfig) {
-  console.log(`▶ ${channel.name} (${channel.youtubeHandle})`);
+function readCatalog(file: string): Catalog | null {
+  if (!existsSync(file)) return null;
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as Catalog;
+  } catch {
+    return null;
+  }
+}
 
-  const ch = await api("channels", { part: "id,contentDetails", forHandle: channel.youtubeHandle });
-  const youtubeChannelId: string = ch.items[0].id;
-  const uploads: string = ch.items[0].contentDetails.relatedPlaylists.uploads;
-
+/** Upload ids, newest first; with `known`, stops at the first id already in it. */
+async function listUploads(playlistId: string, known?: ReadonlySet<string>): Promise<string[]> {
   const ids: string[] = [];
   let pageToken = "";
   do {
     const page = await api("playlistItems", {
       part: "contentDetails",
-      playlistId: uploads,
+      playlistId,
       maxResults: "50",
       ...(pageToken ? { pageToken } : {}),
     });
-    ids.push(...page.items.map((i: any) => i.contentDetails.videoId));
+    const pageIds: string[] = page.items.map((i: any) => i.contentDetails.videoId);
+    if (known) {
+      const { ids: unseen, reachedKnown } = unseenUploads(pageIds, known);
+      ids.push(...unseen);
+      if (reachedKnown) break;
+    } else {
+      ids.push(...pageIds);
+    }
     pageToken = page.nextPageToken ?? "";
     process.stdout.write(`\r  ${ids.length} vídeos listados...`);
   } while (pageToken);
   process.stdout.write("\n");
+  return ids;
+}
 
+/** Details for the given ids, keeping only public, embeddable, non-live videos playable in Brazil. */
+async function fetchVideos(ids: string[]): Promise<{ videos: Video[]; skipped: number }> {
   const videos: Video[] = [];
   let skipped = 0;
   for (let i = 0; i < ids.length; i += 50) {
@@ -95,16 +129,56 @@ async function updateChannel(channel: ChannelConfig) {
       });
     }
   }
-  videos.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  return { videos, skipped };
+}
 
-  const catalog: Catalog = { channelId: channel.id, youtubeChannelId, fetchedAt: new Date().toISOString(), videos };
-  mkdirSync(OUT_DIR, { recursive: true });
+async function updateChannel(channel: ChannelConfig, forceFull: boolean) {
   const file = join(OUT_DIR, `${channel.id}.json`);
+  const previous = readCatalog(file);
+  const now = Date.now();
+  const full = forceFull || !previous || needsFullRefresh(channel, previous, now);
+  console.log(`▶ ${channel.name} (${channel.youtubeHandle}) — busca ${full ? "completa" : "diária"}`);
+  const startQuota = quota;
+
+  const ch = await api("channels", { part: "id,contentDetails", forHandle: channel.youtubeHandle });
+  const youtubeChannelId: string = ch.items[0].id;
+  const uploads: string = ch.items[0].contentDetails.relatedPlaylists.uploads;
+
+  let catalog: Catalog;
+  let summary: string;
+  if (full) {
+    const { videos, skipped } = await fetchVideos(await listUploads(uploads));
+    catalog = {
+      channelId: channel.id,
+      youtubeChannelId,
+      fetchedAt: new Date(now).toISOString(),
+      fullFetchedAt: new Date(now).toISOString(),
+      videos: mergeVideos([], videos),
+    };
+    const kept = new Set(videos.map((v) => v.id));
+    const removed = previous ? previous.videos.filter((v) => !kept.has(v.id)).length : 0;
+    summary = `${videos.length} vídeos (${skipped} ignorados: sem embed, privados ou lives; ${removed} saíram do catálogo)`;
+  } else {
+    const prev = previous!;
+    const { videos, skipped } = await fetchVideos(await listUploads(uploads, new Set(prev.videos.map((v) => v.id))));
+    catalog = {
+      ...prev,
+      youtubeChannelId,
+      fetchedAt: new Date(now).toISOString(),
+      videos: mergeVideos(prev.videos, videos),
+    };
+    summary = `${videos.length} novos (${skipped} ignorados), ${catalog.videos.length} no total`;
+  }
+
+  mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(file, JSON.stringify(catalog));
-  console.log(`  ✔ ${videos.length} vídeos (${skipped} ignorados: sem embed, privados ou lives) → ${file}`);
+  console.log(`  ✔ ${summary}, ${quota - startQuota} unidades de cota → ${file}`);
 }
 
-const only = process.argv.slice(2);
+const args = process.argv.slice(2);
+const forceFull = args.includes("--completo");
+const only = args.filter((a) => !a.startsWith("--"));
 for (const channel of CHANNELS.filter((c) => only.length === 0 || only.includes(c.id))) {
-  await updateChannel(channel);
+  await updateChannel(channel, forceFull);
 }
+console.log(`Total: ${quota} unidades de cota (limite diário: 10.000).`);
