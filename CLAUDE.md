@@ -50,6 +50,10 @@ e comandos em [README.md](README.md).
   por canal, espalhada pelo número do canal (`packages/core/src/catalog.ts`).
   Um vídeo apagado pode ficar até 7 dias na grade; o player mostra "fora do
   ar" no horário dele.
+- Só entram vídeos **horizontais**: Shorts e vídeos verticais/quadrados
+  ficam de fora (`isLandscape`, pelo tamanho do player que a API devolve com
+  `part=player&maxHeight`). Mudou uma regra de quais vídeos entram? Suba
+  `CATALOG_RULES_VERSION`: catálogos antigos ganham busca completa na hora.
 - Os catálogos atuais são **sementes** (~25 vídeos mais recentes de cada
   canal), tiradas da página pública do canal.
 - **Não** use a API interna do YouTube (`youtubei/v1`, chave extraída da
