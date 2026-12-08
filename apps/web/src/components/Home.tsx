@@ -1,4 +1,5 @@
 import { CHANNELS, slotTitle, type ChannelConfig, type ChannelSchedule } from "@tvtube/core";
+import { PremiumHelp } from "./PremiumHelp";
 
 interface Props {
   schedules: ReadonlyMap<string, ChannelSchedule>;
@@ -75,6 +76,7 @@ export function Home({ schedules, errors, now, onPick }: Props) {
               e para baixo no celular.
             </li>
           </ul>
+          <PremiumHelp />
         </section>
       </div>
     </main>

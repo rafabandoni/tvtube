@@ -1,5 +1,6 @@
 import { CAPTION_SIZES, COMMON_LANGUAGES, type CaptionMode, type ViewerSettings } from "@tvtube/core";
 import type { CaptionLanguage } from "../lib/youtube";
+import { PremiumHelp } from "./PremiumHelp";
 
 interface Props {
   settings: ViewerSettings;
@@ -93,6 +94,8 @@ export function SettingsPanel({ settings, sourceLanguageName, translationLanguag
           </div>
         </section>
       )}
+
+      <PremiumHelp />
 
       <p className="hint shortcuts">
         Atalhos: <kbd>M</kbd> som · <kbd>+</kbd>/<kbd>−</kbd> volume · <kbd>C</kbd> legendas · <kbd>S</kbd> esta tela · <kbd>L</kbd> canais · <kbd>1</kbd>–<kbd>9</kbd> ou{" "}
