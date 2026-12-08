@@ -27,6 +27,8 @@ interface Props {
   onToggleCaptions: () => void;
   onPanel: (p: Panel) => void;
   onFullscreen: () => void;
+  /** Back to the start screen. */
+  onHome: () => void;
 }
 
 export function Overlay(p: Props) {
@@ -145,9 +147,14 @@ export function Overlay(p: Props) {
       <aside className={`panel ${p.panel === "channels" ? "is-open" : ""}`} aria-hidden={p.panel !== "channels"}>
         <header>
           <h2>Canais</h2>
-          <button onClick={() => p.onPanel(null)} aria-label="Fechar">
-            ✕
-          </button>
+          <div className="panel-actions">
+            <button className="home-link" onClick={p.onHome} title="Voltar ao início">
+              <HomeIcon /> Início
+            </button>
+            <button onClick={() => p.onPanel(null)} aria-label="Fechar">
+              ✕
+            </button>
+          </div>
         </header>
         {p.channels}
       </aside>
@@ -175,6 +182,14 @@ function SpeakerIcon({ muted }: { muted: boolean }) {
       ) : (
         <path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
       )}
+    </svg>
+  );
+}
+
+function HomeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+      <path d="M4 11l8-7 8 7M6 9.5V20h4.5v-6h3v6H18V9.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

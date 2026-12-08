@@ -13,6 +13,10 @@ Canais:
 
 ## Como funciona
 
+- **Tela inicial.** O site abre num menu com os canais (e o que está no ar
+  agora em cada um) e uma explicação rápida, deixando claro que os vídeos são
+  só incorporados do YouTube. Escolher um canal já liga o som. Um link direto
+  (`/<canal>`) pula o menu; o botão "Início" no painel de canais volta a ele.
 - **Grade determinística, sem servidor.** Cada dia de transmissão (00:00–24:00,
   horário de Brasília) tem uma grade gerada a partir de uma semente
   (`canal + dia`). Qualquer dispositivo calcula a mesma grade, então todos
