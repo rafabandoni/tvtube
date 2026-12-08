@@ -6,6 +6,13 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
  * The broadcast day starts at midnight in Brasília (UTC-3, no DST since 2019),
  * which is 03:00 UTC.
  */
+/**
+ * How long before the end of a program the next one is announced. Viewers
+ * never see the full lineup (they could pick a video and leave for YouTube),
+ * only the next title in the last seconds of the current one.
+ */
+export const COMING_UP_MS = 15_000;
+
 export const DAY_START_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 export function dayIndexAt(t: number): number {
@@ -187,6 +194,16 @@ export class ChannelSchedule {
       cursor = next.end;
     }
     return out;
+  }
+
+  /**
+   * The slot that starts next, but only during the last `leadMs` of the one
+   * on air at `t`; undefined the rest of the time.
+   */
+  comingUp(t: number, leadMs = COMING_UP_MS): ScheduleItem | undefined {
+    const item = this.itemAt(t);
+    if (!item || item.end - t > leadMs) return undefined;
+    return this.itemAt(item.end);
   }
 
   nowPlaying(t: number, upNextCount = 5): NowPlaying | undefined {
