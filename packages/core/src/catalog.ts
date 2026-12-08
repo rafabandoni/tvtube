@@ -12,6 +12,25 @@ import type { Catalog, ChannelConfig, Video } from "./types.ts";
  */
 export const FULL_REFRESH_DAYS = 7;
 
+/**
+ * Version of the rules that decide which videos enter a catalog. Bump it when
+ * a rule changes (e.g. vertical videos were dropped in version 1): catalogs
+ * built under an older version get a full fetch on the next run, so videos
+ * that no longer qualify leave right away instead of within a week.
+ */
+export const CATALOG_RULES_VERSION = 1;
+
+/**
+ * Whether a video is landscape, from the player size the YouTube Data API
+ * reports (`player.embedWidth`/`embedHeight`, sent when `maxHeight` is set).
+ * Shorts and other vertical or square videos are left out: on a TV they show
+ * as a narrow strip. Unknown sizes are kept rather than dropping a good video.
+ */
+export function isLandscape(width: number | undefined, height: number | undefined): boolean {
+  if (!width || !height) return true;
+  return width > height;
+}
+
 /** Broadcast day of the week (0–6) on which this channel gets its full fetch. */
 export function fullRefreshSlot(channel: Pick<ChannelConfig, "number">): number {
   return channel.number % FULL_REFRESH_DAYS;
@@ -19,15 +38,16 @@ export function fullRefreshSlot(channel: Pick<ChannelConfig, "number">): number 
 
 /**
  * Whether the channel's next fetch must be a full one: no catalog yet, never
- * fully fetched, the last full fetch is a week old, or today is the channel's
- * slot and it has not been fully fetched today.
+ * fully fetched, built under older rules, the last full fetch is a week old,
+ * or today is the channel's slot and it has not been fully fetched today.
  */
 export function needsFullRefresh(
   channel: Pick<ChannelConfig, "number">,
-  catalog: Pick<Catalog, "fullFetchedAt"> | null,
+  catalog: Pick<Catalog, "fullFetchedAt" | "rulesVersion"> | null,
   now: number,
 ): boolean {
   if (!catalog?.fullFetchedAt) return true;
+  if ((catalog.rulesVersion ?? 0) < CATALOG_RULES_VERSION) return true;
   const last = Date.parse(catalog.fullFetchedAt);
   if (Number.isNaN(last)) return true;
   const today = dayIndexAt(now);

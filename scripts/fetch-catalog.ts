@@ -10,8 +10,10 @@
  * - daily: lists only the newest uploads, until one already in the catalog,
  *   and adds them. ~3 quota units per channel.
  * - full: re-checks every upload, dropping deleted/private/non-embeddable
- *   videos. ~2 units per 50 videos. Once a week per channel, and whenever a
- *   channel has no catalog yet.
+ *   videos. ~2 units per 50 videos. Once a week per channel, whenever a
+ *   channel has no catalog yet, and when the catalog rules changed.
+ * Both modes keep only landscape videos: Shorts and other vertical videos are
+ * left out.
  * The daily free quota is 10,000 units.
  *
  * Needs YOUTUBE_API_KEY in the environment or in a .env file at the repo root.
@@ -20,7 +22,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  CATALOG_RULES_VERSION,
   CHANNELS,
+  isLandscape,
   mergeVideos,
   needsFullRefresh,
   unseenUploads,
@@ -102,13 +106,21 @@ async function listUploads(playlistId: string, known?: ReadonlySet<string>): Pro
   return ids;
 }
 
-/** Details for the given ids, keeping only public, embeddable, non-live videos playable in Brazil. */
-async function fetchVideos(ids: string[]): Promise<{ videos: Video[]; skipped: number }> {
+/**
+ * Details for the given ids, keeping only public, embeddable, non-live,
+ * landscape videos playable in Brazil. `vertical` counts the Shorts and other
+ * vertical videos left out (also counted in `skipped`).
+ */
+async function fetchVideos(ids: string[]): Promise<{ videos: Video[]; skipped: number; vertical: number }> {
   const videos: Video[] = [];
   let skipped = 0;
+  let vertical = 0;
   for (let i = 0; i < ids.length; i += 50) {
     const batch = await api("videos", {
-      part: "snippet,contentDetails,status",
+      // `player` with maxHeight reports the player size, i.e. the video's
+      // aspect ratio. Same quota cost: a videos call is 1 unit whatever parts.
+      part: "snippet,contentDetails,status,player",
+      maxHeight: "720",
       id: ids.slice(i, i + 50).join(","),
     });
     for (const v of batch.items) {
@@ -121,6 +133,11 @@ async function fetchVideos(ids: string[]): Promise<{ videos: Video[]; skipped: n
         skipped++;
         continue;
       }
+      if (!isLandscape(Number(v.player?.embedWidth), Number(v.player?.embedHeight))) {
+        skipped++;
+        vertical++;
+        continue;
+      }
       videos.push({
         id: v.id,
         title: v.snippet.title,
@@ -129,7 +146,7 @@ async function fetchVideos(ids: string[]): Promise<{ videos: Video[]; skipped: n
       });
     }
   }
-  return { videos, skipped };
+  return { videos, skipped, vertical };
 }
 
 async function updateChannel(channel: ChannelConfig, forceFull: boolean) {
@@ -147,27 +164,30 @@ async function updateChannel(channel: ChannelConfig, forceFull: boolean) {
   let catalog: Catalog;
   let summary: string;
   if (full) {
-    const { videos, skipped } = await fetchVideos(await listUploads(uploads));
+    const { videos, skipped, vertical } = await fetchVideos(await listUploads(uploads));
     catalog = {
       channelId: channel.id,
       youtubeChannelId,
       fetchedAt: new Date(now).toISOString(),
       fullFetchedAt: new Date(now).toISOString(),
+      rulesVersion: CATALOG_RULES_VERSION,
       videos: mergeVideos([], videos),
     };
     const kept = new Set(videos.map((v) => v.id));
     const removed = previous ? previous.videos.filter((v) => !kept.has(v.id)).length : 0;
-    summary = `${videos.length} vídeos (${skipped} ignorados: sem embed, privados ou lives; ${removed} saíram do catálogo)`;
+    summary = `${videos.length} vídeos (${skipped} ignorados: ${vertical} verticais/shorts, o resto sem embed, privados ou lives; ${removed} saíram do catálogo)`;
   } else {
     const prev = previous!;
-    const { videos, skipped } = await fetchVideos(await listUploads(uploads, new Set(prev.videos.map((v) => v.id))));
+    const { videos, skipped, vertical } = await fetchVideos(
+      await listUploads(uploads, new Set(prev.videos.map((v) => v.id))),
+    );
     catalog = {
       ...prev,
       youtubeChannelId,
       fetchedAt: new Date(now).toISOString(),
       videos: mergeVideos(prev.videos, videos),
     };
-    summary = `${videos.length} novos (${skipped} ignorados), ${catalog.videos.length} no total`;
+    summary = `${videos.length} novos (${skipped} ignorados, ${vertical} verticais/shorts), ${catalog.videos.length} no total`;
   }
 
   mkdirSync(OUT_DIR, { recursive: true });
