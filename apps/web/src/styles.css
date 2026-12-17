@@ -25,6 +25,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tv.is-ad .overlay { pointer-events: none; }
 .tv.is-ad .overlay .bug, .tv.is-ad .overlay .unmute, .tv.is-ad .overlay .panel.is-open { pointer-events: auto; }
 .tv.is-ad { cursor: auto; }
+/* Autoplay refused even muted: taps must reach YouTube's own play button. */
+.tv.is-blocked { cursor: auto; }
+.tv.is-blocked .overlay { pointer-events: none; }
+.tv.is-blocked .overlay .bug, .tv.is-blocked .overlay .panel.is-open { pointer-events: auto; }
+.tv.is-blocked .overlay .unmute { display: none; }
 
 /* ---------- static ---------- */
 .static {
@@ -93,6 +98,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   animation: nudge 2.4s ease-in-out infinite;
 }
 @keyframes nudge { 50% { transform: translate(-50%, -50%) scale(1.04); } }
+
+.tap-hint {
+  position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%);
+  padding: 10px 18px; border-radius: 999px; pointer-events: none;
+  background: rgba(0, 0, 0, 0.75); color: #fff; font-weight: 700; font-size: clamp(14px, 1.6vw, 18px);
+  white-space: nowrap; z-index: 4;
+}
 
 /* ---------- info bar ---------- */
 .infobar {

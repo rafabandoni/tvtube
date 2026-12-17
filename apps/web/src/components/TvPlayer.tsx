@@ -13,8 +13,10 @@ import {
  * "break": the station break that closes the day (no video on air).
  * "ad": YouTube is (most likely) showing an ad; it must stay visible and
  * clickable, so no static on top of it.
+ * "blocked": the browser refused to play even muted; only a tap on the
+ * YouTube player itself can start it, so it must stay visible and clickable.
  */
-export type Signal = "tuning" | "on" | "off" | "break" | "ad";
+export type Signal = "tuning" | "on" | "off" | "break" | "ad" | "blocked";
 
 interface Props {
   /** Null while a channel's catalog is loading: the player waits on static. */
@@ -28,6 +30,8 @@ interface Props {
   /** Spoken language of the channel, used as the caption source track. */
   language: string;
   onSignal: (s: Signal) => void;
+  /** The browser refused to play with sound: the player went back to mute. */
+  onSoundBlocked?: () => void;
   /** Languages YouTube can translate captions into, once known. */
   onTranslationLanguages?: (langs: CaptionLanguage[]) => void;
 }
@@ -43,6 +47,11 @@ const SEEK_COOLDOWN_MS = 10_000;
 const AD_GRACE_MS = 4_000;
 /** Give up waiting for a "foreign" video (ad) after this long and reload. */
 const AD_MAX_MS = 4 * 60_000;
+/**
+ * YouTube shows the title and channel over the first seconds of each video,
+ * even with controls off. Keep the static on a bit longer to hide them.
+ */
+const REVEAL_DELAY_MS = 3_500;
 
 /**
  * The "antenna": keeps a YouTube embed tuned to whatever the schedule says is
@@ -50,7 +59,7 @@ const AD_MAX_MS = 4 * 60_000;
  * live, like real TV. One player lives for the whole visit; zapping only
  * swaps the schedule, which is much faster than recreating the embed.
  */
-export function TvPlayer({ schedule, clock, muted, volume, captions, language, onSignal, onTranslationLanguages }: Props) {
+export function TvPlayer({ schedule, clock, muted, volume, captions, language, onSignal, onSoundBlocked, onTranslationLanguages }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const failedRef = useRef<string | null>(null);
@@ -63,6 +72,8 @@ export function TvPlayer({ schedule, clock, muted, volume, captions, language, o
   const volumeRef = useRef(volume);
   const onSignalRef = useRef(onSignal);
   onSignalRef.current = onSignal;
+  const onSoundBlockedRef = useRef(onSoundBlocked);
+  onSoundBlockedRef.current = onSoundBlocked;
   const onLangsRef = useRef(onTranslationLanguages);
   onLangsRef.current = onTranslationLanguages;
   const captionsRef = useRef({ prefs: captions, language });
@@ -81,12 +92,42 @@ export function TvPlayer({ schedule, clock, muted, volume, captions, language, o
     let stallSince = 0;
     let lastTime = -1;
     let inAd = false;
+    /** The browser refused to play even muted: wait for a tap on the player. */
+    let blocked = false;
+    /** Video already shown without static (its title overlay is gone by now). */
+    let revealedId = "";
+    let revealTimer: number | undefined;
+
+    const cancelReveal = () => {
+      window.clearTimeout(revealTimer);
+      revealTimer = undefined;
+    };
+
+    /** Shows the scheduled video, a few seconds after it first starts playing. */
+    const reveal = (p: YTPlayer) => {
+      const id = p.getVideoData()?.video_id ?? "";
+      // Anything else playing (an ad, presumably) stays under the static
+      // until sync() recognizes it as an ad.
+      if (!id || id !== requestedId) return;
+      if (id === revealedId) return onSignalRef.current("on");
+      if (revealTimer !== undefined) return;
+      revealTimer = window.setTimeout(() => {
+        revealTimer = undefined;
+        const p = playerRef.current;
+        if (!p || inAd || p.getPlayerState() !== PlayerState.PLAYING) return;
+        if (p.getVideoData()?.video_id !== requestedId) return;
+        revealedId = requestedId;
+        onSignalRef.current("on");
+      }, REVEAL_DELAY_MS);
+    };
 
     const stop = (p: YTPlayer) => {
       p.stopVideo();
       requestedId = "";
       stallSince = 0;
       inAd = false;
+      blocked = false;
+      cancelReveal();
     };
 
     const setCaptions = (p: YTPlayer) => {
@@ -130,11 +171,20 @@ export function TvPlayer({ schedule, clock, muted, volume, captions, language, o
         stallSince = 0;
         lastTime = -1;
         inAd = false;
+        blocked = false;
+        revealedId = "";
+        cancelReveal();
         lastSeekRef.current = now;
         return;
       }
 
       const state = p.getPlayerState();
+      if (blocked) {
+        // Only a tap on the player can start it now; retrying would just be
+        // refused again. Catch up with the schedule once it plays.
+        if (state !== PlayerState.PLAYING) return onSignalRef.current("blocked");
+        blocked = false;
+      }
       const time = p.getCurrentTime();
       const stalled =
         playerId !== id ||
@@ -147,16 +197,17 @@ export function TvPlayer({ schedule, clock, muted, volume, captions, language, o
       if (!stalled) stallSince = 0;
       else if (!stallSince) stallSince = now;
 
-      const wasInAd = inAd;
       inAd = stalled && now - stallSince > AD_GRACE_MS;
       if (inAd) {
         onSignalRef.current("ad");
         // Never seek or reload during an ad: YouTube must play it through
         // (or until the viewer skips it). We catch up with the schedule after.
-        if (state === PlayerState.PAUSED) p.playVideo();
+        if (state === PlayerState.PAUSED || state === PlayerState.UNSTARTED || state === PlayerState.CUED) p.playVideo();
         return;
       }
-      if (wasInAd && state === PlayerState.PLAYING) onSignalRef.current("on");
+      // Normally onStateChange reveals the video; this also covers the end of
+      // an ad and any PLAYING event we missed.
+      if (state === PlayerState.PLAYING && !stalled) reveal(p);
 
       if (state === PlayerState.PAUSED || state === PlayerState.CUED || state === PlayerState.UNSTARTED) {
         p.playVideo();
@@ -205,7 +256,8 @@ export function TvPlayer({ schedule, clock, muted, volume, captions, language, o
             if (e.data === PlayerState.PLAYING) {
               // stopVideo() during the break can still report PLAYING once.
               if (!scheduleRef.current?.nowPlaying(clock(), 0)?.item.video) return;
-              onSignalRef.current("on");
+              blocked = false;
+              reveal(e.target);
               // YouTube turns captions back on per video (it does so for
               // muted autoplay), so re-apply the viewer's choice each time.
               const id = e.target.getVideoData()?.video_id ?? "";
@@ -214,8 +266,36 @@ export function TvPlayer({ schedule, clock, muted, volume, captions, language, o
                 setCaptions(e.target);
               }
             }
-            // Ads buffer too: don't cover them with static.
-            else if (e.data === PlayerState.BUFFERING ? !inAd : e.data === PlayerState.ENDED) onSignalRef.current("tuning");
+            // Ads buffer and pause (a click opens the advertiser) too: don't
+            // cover them with static. A paused video shows YouTube's controls;
+            // sync() resumes it within a second.
+            else if (
+              e.data === PlayerState.BUFFERING || e.data === PlayerState.PAUSED ? !inAd && !blocked : e.data === PlayerState.ENDED
+            ) {
+              cancelReveal();
+              onSignalRef.current("tuning");
+            }
+          },
+          onAutoplayBlocked: (e) => {
+            const p = e.target;
+            if (!p.isMuted()) {
+              // Browsers only autoplay muted: go back to mute and play, and
+              // let the viewer turn the sound on with a tap.
+              console.warn("YouTube: sound blocked, playing muted");
+              mutedRef.current = true;
+              p.mute();
+              p.playVideo();
+              onSoundBlockedRef.current?.();
+              return;
+            }
+            // Even muted playback was refused (iOS Low Power Mode, browser
+            // settings): show the player so a tap on it can start the video.
+            console.warn("YouTube: autoplay blocked");
+            blocked = true;
+            stallSince = 0;
+            inAd = false;
+            cancelReveal();
+            onSignalRef.current("blocked");
           },
           onApiChange: (e) => {
             const id = e.target.getVideoData()?.video_id ?? "";
@@ -241,6 +321,7 @@ export function TvPlayer({ schedule, clock, muted, volume, captions, language, o
       cancelled = true;
       syncRef.current = () => {};
       window.clearInterval(timer);
+      cancelReveal();
       playerRef.current?.destroy();
       playerRef.current = null;
       if (hostRef.current) hostRef.current.innerHTML = "";

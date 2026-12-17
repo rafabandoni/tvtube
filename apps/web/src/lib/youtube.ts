@@ -43,6 +43,11 @@ interface YTNamespace {
         onError?: (e: { data: number; target: YTPlayer }) => void;
         /** Fired when a module (like captions) is loaded or unloaded. */
         onApiChange?: (e: { target: YTPlayer }) => void;
+        /**
+         * Fired when the browser refuses to start playback (autoplay,
+         * loadVideoById or playVideo), e.g. with sound and no user gesture.
+         */
+        onAutoplayBlocked?: (e: { target: YTPlayer }) => void;
       };
     },
   ) => YTPlayer;
