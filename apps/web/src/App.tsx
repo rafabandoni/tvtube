@@ -101,6 +101,8 @@ export function App() {
     setMuted(false);
     updateSettings((s) => (s.volume > 0 ? s : { ...s, volume: UNMUTE_VOLUME }));
   }, [updateSettings]);
+  // The browser refused to play with sound (the player is muted again).
+  const onSoundBlocked = useCallback(() => setMuted(true), []);
   const toggleMute = useCallback(() => (muted || volume === 0 ? unmute() : setMuted(true)), [muted, volume, unmute]);
   // Moving the volume is a user gesture, so it may also turn the sound on.
   const changeVolume = useCallback(
@@ -179,7 +181,10 @@ export function App() {
   // A YouTube ad is on screen: it must stay visible and its "skip" button
   // clickable, so no static and no info bar over it.
   const onAd = !!schedule && signal === "ad";
-  const infoVisible = !onAd && (Date.now() < infoUntil || panel !== null);
+  // Even muted autoplay was refused: only a tap on the YouTube player itself
+  // can start it, so it stays visible and clickable (see .is-blocked).
+  const blocked = !!schedule && signal === "blocked";
+  const infoVisible = !onAd && !blocked && (Date.now() < infoUntil || panel !== null);
   const staticLabel = error
     ? "Sem sinal"
     : !schedule
@@ -190,7 +195,7 @@ export function App() {
 
   return (
     <div
-      className={`tv ${infoVisible || home ? "" : "is-idle"} ${onAd ? "is-ad" : ""}`}
+      className={`tv ${infoVisible || home ? "" : "is-idle"} ${onAd ? "is-ad" : ""} ${blocked ? "is-blocked" : ""}`}
       onMouseMove={poke}
       onTouchStart={(e) => {
         poke();
@@ -223,13 +228,15 @@ export function App() {
         captions={settings.captions}
         language={channel.language}
         onSignal={setSignal}
+        onSoundBlocked={onSoundBlocked}
         onTranslationLanguages={onTranslationLanguages}
       />
       {home ? (
         <Home schedules={schedules} errors={errors} now={now} onPick={pick} />
       ) : (
         <>
-          <Static visible={!onBreak && !onAd && (signal !== "on" || !schedule)} label={staticLabel} />
+          <Static visible={!onBreak && !onAd && !blocked && (signal !== "on" || !schedule)} label={staticLabel} />
+          {blocked && !onBreak && <div className="tap-hint">Toque no vídeo para ligar a TV</div>}
           <Interlude visible={onBreak} channel={channel} now={now} until={onBreak ? np.item.end : undefined} />
           <Overlay
             channel={channel}
