@@ -25,6 +25,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tv.is-ad .overlay { pointer-events: none; }
 .tv.is-ad .overlay .bug, .tv.is-ad .overlay .unmute, .tv.is-ad .overlay .panel.is-open { pointer-events: auto; }
 .tv.is-ad { cursor: auto; }
+/* Autoplay refused even muted: taps must reach YouTube's own play button. */
+.tv.is-blocked { cursor: auto; }
+.tv.is-blocked .overlay { pointer-events: none; }
+.tv.is-blocked .overlay .bug, .tv.is-blocked .overlay .panel.is-open { pointer-events: auto; }
+.tv.is-blocked .overlay .unmute { display: none; }
 
 /* ---------- static ---------- */
 .static {
@@ -93,6 +98,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   animation: nudge 2.4s ease-in-out infinite;
 }
 @keyframes nudge { 50% { transform: translate(-50%, -50%) scale(1.04); } }
+
+.tap-hint {
+  position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%);
+  padding: 10px 18px; border-radius: 999px; pointer-events: none;
+  background: rgba(0, 0, 0, 0.75); color: #fff; font-weight: 700; font-size: clamp(14px, 1.6vw, 18px);
+  white-space: nowrap; z-index: 4;
+}
 
 /* ---------- info bar ---------- */
 .infobar {
@@ -282,3 +294,17 @@ kbd { padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255
   border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; background: rgba(255, 255, 255, 0.06);
 }
 .panel header .home-link:hover, .panel header .home-link:focus-visible { background: rgba(255, 255, 255, 0.16); outline: none; }
+
+/* ---------- YouTube Premium help (home and settings) ---------- */
+.premium-help {
+  border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; background: rgba(255, 255, 255, 0.04);
+  line-height: 1.5;
+}
+.premium-help summary {
+  cursor: pointer; padding: 12px 16px; font-weight: 700; color: var(--text); border-radius: 12px;
+}
+.premium-help summary:hover, .premium-help summary:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
+.premium-help-body { padding: 0 16px 14px; font-size: 14px; color: #d4d4d8; }
+.premium-help-body p { margin: 8px 0; }
+.premium-help-body ol, .premium-help-body ul { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
+.premium-help-body strong { color: var(--text); }

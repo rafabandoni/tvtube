@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.0.0] — 2026-12-17
+
+Primeira versão estável do TVTube.
+
+### Adicionado
+- Quatro canais novos: **10 · Gaules** (aceita vídeos de até 4h, para as partidas completas), **11 · República Coisa de Nerd**, **12 · Cadê a Chave?** e **13 · Matheus e Guigo Show**. Começam com um catálogo semente (os ~30 vídeos mais recentes); o primeiro deploy diário depois da release faz a busca completa de cada um.
+- **Dica para assinantes YouTube Premium**: na tela inicial e no painel de configurações, explica como ver sem anúncios usando a conta Premium do próprio navegador (Chrome/Edge/Opera, Firefox, Safari, Brave e janela anônima).
+
+### Corrigido
+- O vídeo não fica mais pausado nem com a tela do YouTube ao entrar num canal: se o navegador bloquear o som, o vídeo segue mudo com o aviso "Toque para ativar o som"; se bloquear até o vídeo mudo, aparece "Toque no vídeo para ligar a TV". Vídeo pausado volta a ficar coberto pela estática, e a estática esconde o título que o YouTube mostra no início.
+
 ## [0.6.0] — 2026-12-07
 
 ### Adicionado
