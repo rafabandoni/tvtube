@@ -3,6 +3,11 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+- Quatro canais novos: **10 · Gaules** (aceita vídeos de até 4h, para as partidas completas), **11 · República Coisa de Nerd**, **12 · Cadê a Chave?** e **13 · Matheus e Guigo Show**. Começam com um catálogo semente (os ~30 vídeos mais recentes); o primeiro deploy diário depois da release faz a busca completa de cada um.
+
 ## [0.6.0] — 2026-12-07
 
 ### Adicionado
