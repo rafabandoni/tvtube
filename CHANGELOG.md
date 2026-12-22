@@ -3,7 +3,7 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [1.0.1] — 2026-12-22
 
 ### Adicionado
 - Dois canais novos: **14 · Lactea** e **15 · Bruna Martiolli**, já com o catálogo completo de vídeos horizontais.
