@@ -3,6 +3,11 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+- Dois canais novos: **14 · Lactea** e **15 · Bruna Martiolli**, já com o catálogo completo de vídeos horizontais.
+
 ## [1.0.0] — 2026-12-17
 
 Primeira versão estável do TVTube.
