@@ -147,6 +147,28 @@ export const CHANNELS: ChannelConfig[] = [
     minDuration: 60,
     maxDuration: 2 * 60 * 60,
   },
+  {
+    id: "lactea",
+    name: "Lactea",
+    number: 14,
+    youtubeHandle: "@lacteameufii",
+    language: "pt",
+    halfLifeDays: 365,
+    minWeight: 0.06,
+    minDuration: 60,
+    maxDuration: 2 * 60 * 60,
+  },
+  {
+    id: "bruna-martiolli",
+    name: "Bruna Martiolli",
+    number: 15,
+    youtubeHandle: "@BrunaMartiolli",
+    language: "pt",
+    halfLifeDays: 365,
+    minWeight: 0.06,
+    minDuration: 60,
+    maxDuration: 2 * 60 * 60,
+  },
 ];
 
 export function getChannel(id: string): ChannelConfig | undefined {
